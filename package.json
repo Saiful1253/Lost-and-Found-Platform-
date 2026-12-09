@@ -1,0 +1,10 @@
+{
+  "name": "lostlink-workspace",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "dev": "node scripts/dev.js",
+    "dev:backend": "npm --prefix backend run start",
+    "dev:admin": "node admin/server.js"
+  }
+}

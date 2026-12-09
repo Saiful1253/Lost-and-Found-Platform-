@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin</title>
+  <link rel="icon" type="image/jpeg" href="./favicon.jpg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/common.css" />
+  <link rel="stylesheet" href="./css/claims.css" />
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="sidebar-logo">Lost<span>Link</span> Admin</div>
+        <a class="nav-item " href="./overview.html">Overview</a>
+        <a class="nav-item " href="./pending.html">Pending Actions</a>
+        <a class="nav-item " href="./users.html">Users</a>
+        <a class="nav-item " href="./found-items.html">Found Items</a>
+        <a class="nav-item " href="./lost-reports.html">Lost Reports</a>
+        <a class="nav-item active" href="./claims.html">Claims</a>
+        <a class="nav-item " href="./categories.html">Categories</a>
+        <a class="nav-item " href="./audit-logs.html">Audit Logs</a>
+        <a class="nav-item " href="./settings.html">Settings</a>
+      <div class="sidebar-footer">
+        <button class="nav-item" onclick="adminLogout()">Logout</button>
+      </div>
+    </aside>
+    <div class="main-content">
+      <header class="topbar">
+        <div>
+          <h2>Claims</h2>
+          <p class="topbar-sub">Owner claims on found items, with finder and review status.</p>
+        </div>
+        <div class="topbar-right">
+          <span class="status-pill" id="apiStatus">Loading...</span>
+          <span id="adminName" style="font-weight:600;font-size:0.9rem;">Admin</span>
+          <button class="btn btn-sm btn-outline" onclick="loadPageData()">Refresh</button>
+        </div>
+      </header>
+      <div class="page-body">
+        <div class="card">
+          <div class="card-header">
+            <div><h3>Claims (Owner claims on Found Items)</h3><p class="muted">Verify or reject pending/disputed claims.</p></div>
+            <select id="claimStatusFilter" class="input-select" onchange="renderClaims()">
+              <option value="all">All statuses</option>
+              <option value="pending">Pending</option>
+              <option value="verified">Verified</option>
+              <option value="rejected">Rejected</option>
+              <option value="cancelled">Cancelled</option>
+              <option value="disputed">Disputed</option>
+            </select>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>ID</th><th>Item</th><th>Claimant (Owner)</th><th>Finder</th><th>Statement</th><th>Proofs</th><th>Status</th><th>Created</th><th>Action</th></tr></thead>
+              <tbody id="claimsTableBody"><tr><td colspan="9">Loading...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="toast" id="toast"></div>
+  <script src="./js/api.js"></script>
+  <script src="./js/admin-common.js"></script>
+  <script src="./js/claims.js"></script>
+</body>
+</html>
+

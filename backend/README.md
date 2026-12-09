@@ -1,0 +1,109 @@
+# LostLink Backend - Architecture & Development Plan
+
+Backend REST API for **LostLink (Lost and Found Platform)** using **Node.js, Express.js, and PostgreSQL (`lostlink_db`)**.
+
+---
+
+## 📌 Current Status: 20% Initial Setup (Foundation Ready)
+The foundation and initial 20% codebase have been set up:
+- [x] Node.js + Express project skeleton initialized.
+- [x] PostgreSQL connection pool (`pg.Pool`) configured in `src/config/db.js`.
+- [x] Environment configuration (`.env` and `.env.example`).
+- [x] Standard API response handler (`sendSuccess`, `sendError`).
+- [x] Centralized error handling (`AppError`, 404 handler, error middleware).
+- [x] JWT authentication middleware & role-based authorization (`admin`, `finder`, `item_owner`).
+- [x] Base Auth Module implemented (`/api/v1/auth/register`, `/api/v1/auth/login`, `/api/v1/auth/me`).
+- [x] API Health Check endpoint (`/api/v1/health`).
+
+---
+
+## 📁 Codebase Structure
+
+```
+Lost and Found Platform/
+├── backend/
+│   ├── .env                      # Database & server configs
+│   ├── .env.example              # Example environment variables
+│   ├── package.json              # Dependencies & npm scripts
+│   ├── README.md                 # Development roadmap & API plan
+│   └── src/
+│       ├── server.js             # Main server entry point
+│       ├── app.js                # Express app configuration & middlewares
+│       ├── config/
+│       │   ├── db.js             # PostgreSQL connection pool & query helpers
+│       │   └── testDb.js         # Quick script to test DB connection
+│       ├── middlewares/
+│       │   ├── auth.middleware.js# JWT verification & role authorization
+│       │   ├── error.middleware.js # Error handler & custom AppError
+│       │   └── upload.middleware.js# Multer config for image/document uploads
+│       ├── utils/
+│       │   └── response.js       # Standard JSON response format
+│       ├── routes/
+│       │   └── index.js          # Main router (/api/v1)
+│       └── modules/
+│           └── auth/             # Authentication & user sessions (Done in 20%)
+```
+
+---
+
+## 🗺️ Step-by-Step Implementation Plan (The Remaining 80%)
+
+Once you review this plan, we will implement each phase sequentially:
+
+### Phase 2: Category & User Profiles (Target: 40% - Completed ✅)
+- **Tables covered**: `categories`, `users`
+- **Implemented**:
+  - [x] `GET /api/v1/categories` (Public list of active categories)
+  - [x] `POST /api/v1/categories` (Admin-only category creation)
+  - [x] `GET /api/v1/users/profile` (Get logged-in user profile)
+  - [x] `PUT /api/v1/users/profile` (Update name, phone, avatar)
+
+### Phase 3: Core Found & Lost Items (Target: 60% - Completed ✅)
+- **Tables covered**: `found_items`, `lost_reports`, `item_photos`, `location_requests`
+- **Implemented**:
+  - [x] `GET /api/v1/items/found` (Uses `v_public_found_items` with search & category filter)
+  - [x] `POST /api/v1/items/found` (Finder posts a found item with optional photo upload)
+  - [x] `GET /api/v1/items/lost` (Browse lost item reports with search & category filter)
+  - [x] `POST /api/v1/items/lost` (Owner submits lost report with optional photo upload)
+  - [x] `POST /api/v1/items/:id/request-location` (Request exact location reveal)
+
+### Phase 4: Claims, Proofs & Dispute System (Target: 80% - Completed ✅)
+- **Tables covered**: `claims`, `claim_proofs`, `disputes`, `listing_reports`
+- **Implemented**:
+  - [x] `POST /api/v1/claims` (Owner submits claim for found item)
+  - [x] `GET /api/v1/claims/my` (View my submitted claims)
+  - [x] `POST /api/v1/claims/:id/proofs` (Upload receipts, proof images via Multer)
+  - [x] `PATCH /api/v1/claims/:id/status` (Admin / Finder reviews claim: verified / rejected)
+  - [x] `POST /api/v1/claims/:id/dispute` (Open dispute if ownership is contested)
+  - [x] `POST /api/v1/reports` (Report spam / fake items or messages)
+
+### Phase 5: Secure Chat, Notifications & Admin Moderation (Target: 100% - Completed ✅)
+- **Tables covered**: `chat_permissions`, `conversations`, `messages`, `notifications`, `audit_logs`, `v_admin_pending_cases`
+- **Implemented**:
+  - [x] `POST /api/v1/chat/permissions` (Request chat permission)
+  - [x] `GET /api/v1/chat/conversations`, `GET /api/v1/chat/conversations/:id/messages`, `POST /api/v1/chat/conversations/:id/messages`
+  - [x] `GET /api/v1/notifications`, `PATCH /api/v1/notifications/:id/read`
+  - [x] `GET /api/v1/admin/pending-cases`, `GET /api/v1/admin/audit-logs`
+  - [x] `PATCH /api/v1/admin/chat-permissions/:id`, `PATCH /api/v1/admin/location-requests/:id`
+
+---
+
+## ⚙️ How to Run the Initial 20% Backend
+
+1. **Install Dependencies** (in your terminal outside sandbox or with network):
+   ```bash
+   cd backend
+   npm install
+   ```
+2. **Test PostgreSQL Connection**:
+   ```bash
+   npm run test:db
+   ```
+3. **Start the Development Server**:
+   ```bash
+   npm run dev
+   ```
+4. **Test Endpoints**:
+   - `GET http://localhost:5000/api/v1/health`
+   - `POST http://localhost:5000/api/v1/auth/register`
+   - `POST http://localhost:5000/api/v1/auth/login`

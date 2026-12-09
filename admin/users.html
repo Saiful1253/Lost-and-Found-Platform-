@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin</title>
+  <link rel="icon" type="image/jpeg" href="./favicon.jpg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/common.css" />
+  <link rel="stylesheet" href="./css/users.css" />
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="sidebar-logo">Lost<span>Link</span> Admin</div>
+        <a class="nav-item " href="./overview.html">Overview</a>
+        <a class="nav-item " href="./pending.html">Pending Actions</a>
+        <a class="nav-item active" href="./users.html">Users</a>
+        <a class="nav-item " href="./found-items.html">Found Items</a>
+        <a class="nav-item " href="./lost-reports.html">Lost Reports</a>
+        <a class="nav-item " href="./claims.html">Claims</a>
+        <a class="nav-item " href="./categories.html">Categories</a>
+        <a class="nav-item " href="./audit-logs.html">Audit Logs</a>
+        <a class="nav-item " href="./settings.html">Settings</a>
+      <div class="sidebar-footer">
+        <button class="nav-item" onclick="adminLogout()">Logout</button>
+      </div>
+    </aside>
+    <div class="main-content">
+      <header class="topbar">
+        <div>
+          <h2>Users</h2>
+          <p class="topbar-sub">All registered finders, item owners, and admins with activity counts.</p>
+        </div>
+        <div class="topbar-right">
+          <span class="status-pill" id="apiStatus">Loading...</span>
+          <span id="adminName" style="font-weight:600;font-size:0.9rem;">Admin</span>
+          <button class="btn btn-sm btn-outline" onclick="loadPageData()">Refresh</button>
+        </div>
+      </header>
+      <div class="page-body">
+        <div class="card">
+          <div class="card-header">
+            <div><h3>Users (Finders & Item Owners)</h3><p class="muted">Track user roles, verification, and activity.</p></div>
+            <div class="filters">
+              <select id="userRoleFilter" class="input-select" onchange="renderUsers()">
+                <option value="all">All roles</option>
+                <option value="finder">Finder</option>
+                <option value="item_owner">Item Owner</option>
+                <option value="admin">Admin</option>
+              </select>
+              <input id="userSearch" class="input-select" placeholder="Search name/email/phone" oninput="renderUsers()" />
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Phone</th><th>Role</th><th>Verified</th><th>Active</th><th>Found</th><th>Lost</th><th>Claims</th><th>Joined</th></tr></thead>
+              <tbody id="usersTableBody"><tr><td colspan="11">Loading...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="toast" id="toast"></div>
+  <script src="./js/api.js"></script>
+  <script src="./js/admin-common.js"></script>
+  <script src="./js/users.js"></script>
+</body>
+</html>
+

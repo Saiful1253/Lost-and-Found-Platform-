@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Settings - LostLink Admin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/common.css" />
+  <link rel="stylesheet" href="./css/settings.css" />
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="sidebar-logo">Lost<span>Link</span> Admin</div>
+        <a class="nav-item " href="./overview.html">Overview</a>
+        <a class="nav-item " href="./pending.html">Pending Actions</a>
+        <a class="nav-item " href="./users.html">Users</a>
+        <a class="nav-item " href="./found-items.html">Found Items</a>
+        <a class="nav-item " href="./lost-reports.html">Lost Reports</a>
+        <a class="nav-item " href="./claims.html">Claims</a>
+        <a class="nav-item " href="./categories.html">Categories</a>
+        <a class="nav-item " href="./audit-logs.html">Audit Logs</a>
+        <a class="nav-item active" href="./settings.html">Settings</a>
+      <div class="sidebar-footer">
+        <button class="nav-item" onclick="adminLogout()">Logout</button>
+      </div>
+    </aside>
+    <div class="main-content">
+      <header class="topbar">
+        <div>
+          <h2>Settings</h2>
+          <p class="topbar-sub">Manage your admin profile, photo, and login credentials.</p>
+        </div>
+        <div class="topbar-right">
+          <span class="status-pill" id="apiStatus">Loading...</span>
+          <span id="adminName" style="font-weight:600;font-size:0.9rem;">Admin</span>
+          <button class="btn btn-sm btn-outline" onclick="loadPageData()">Refresh</button>
+        </div>
+      </header>
+      <div class="page-body">
+        <div class="settings-grid">
+          <div class="card">
+            <div class="card-header"><div><h3>Profile</h3><p class="muted">Update your name, email, phone and profile picture.</p></div></div>
+            <div class="profile-head">
+              <div class="avatar-wrap" id="avatarWrap">
+                <img id="avatarImg" alt="Admin avatar" />
+                <span class="avatar-fallback" id="avatarFallback">A</span>
+              </div>
+              <div>
+                <div class="cell-main" id="profileNamePreview">Admin</div>
+                <div class="muted small" id="profileEmailPreview">-</div>
+                <div class="avatar-actions">
+                  <label class="btn btn-sm btn-outline" for="avatarInput" style="cursor:pointer;">Upload Photo</label>
+                  <input type="file" id="avatarInput" accept="image/png,image/jpeg,image/webp" style="display:none" />
+                  <button class="btn btn-sm btn-outline" type="button" id="removeAvatarBtn">Remove Photo</button>
+                </div>
+                <div class="help-text">JPG/PNG/WEBP. Max 5MB.</div>
+              </div>
+            </div>
+
+            <form id="profileForm">
+              <div class="form-row">
+                <div class="form-group"><label for="fullName">Full Name</label><input id="fullName" type="text" required /></div>
+                <div class="form-group"><label for="email">Email (Login ID)</label><input id="email" type="email" required /></div>
+              </div>
+              <div class="form-row">
+                <div class="form-group"><label for="phone">Phone</label><input id="phone" type="text" placeholder="Optional" /></div>
+                <div class="form-group"><label>Role</label><input id="role" type="text" disabled /></div>
+              </div>
+              <div style="display:flex; gap:0.6rem; flex-wrap:wrap;">
+                <button type="submit" class="btn btn-primary" style="width:auto;">Save Profile</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><div><h3>Change Password</h3><p class="muted">Update your admin login password.</p></div></div>
+            <div class="danger-note">Password change will affect your next login. Make sure you remember the new password.</div>
+            <form id="passwordForm">
+              <div class="form-group"><label for="currentPassword">Current Password</label><input id="currentPassword" type="password" required /></div>
+              <div class="form-group"><label for="newPassword">New Password</label><input id="newPassword" type="password" minlength="6" required /></div>
+              <div class="form-group"><label for="confirmPassword">Confirm New Password</label><input id="confirmPassword" type="password" minlength="6" required /></div>
+              <div style="display:flex; gap:0.6rem; flex-wrap:wrap;">
+                <button type="submit" class="btn btn-primary" style="width:auto;">Change Password</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="card danger-card">
+            <div class="card-header"><div><h3>Factory Reset</h3><p class="muted">Delete all platform data and start fresh.</p></div></div>
+            <div class="danger-note"><strong>Warning:</strong> This will permanently delete users (except current admin), found/lost items, claims, chats, reports, notifications, audit logs, and categories. This cannot be undone.</div>
+            <div class="form-group">
+              <label for="factoryConfirm">Type <strong>FACTORY_RESET</strong> to confirm</label>
+              <input id="factoryConfirm" type="text" placeholder="FACTORY_RESET" />
+            </div>
+            <button type="button" class="btn btn-danger" id="factoryResetBtn">Factory Reset</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="toast" id="toast"></div>
+  <script src="./js/api.js"></script>
+  <script src="./js/admin-common.js"></script>
+  <script src="./js/settings.js"></script>
+</body>
+</html>

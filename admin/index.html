@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin</title>
+  <link rel="icon" type="image/jpeg" href="./favicon.jpg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/login.css" />
+</head>
+<body class="ll-login-body">
+  <div class="ll-snowfall" id="llSnowfall" aria-hidden="true"></div>
+
+  <!-- Background decorations (waves, skyline, paper plane) -->
+  <div class="ll-bg-decor" aria-hidden="true">
+    <svg class="ll-bg-svg" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
+      <defs>
+        <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#09153a" />
+          <stop offset="50%" stop-color="#112764" />
+          <stop offset="100%" stop-color="#193b8b" />
+        </linearGradient>
+      </defs>
+      <rect width="1440" height="900" fill="url(#bgGrad)" />
+      <!-- Top-left organic blob -->
+      <path d="M0,0 L490,0 C430,160 250,150 160,260 C80,355 50,410 0,430 Z" fill="#071233" opacity="0.55" />
+      <!-- Bottom-right wave -->
+      <path d="M1080,900 C1150,740 1290,690 1440,680 L1440,900 Z" fill="#0d235d" opacity="0.7" />
+      <!-- Faint city skyline silhouette at bottom -->
+      <g fill="#081438" opacity="0.45">
+        <rect x="0" y="790" width="55" height="110" />
+        <rect x="65" y="750" width="45" height="150" />
+        <rect x="120" y="775" width="60" height="125" />
+        <rect x="190" y="720" width="50" height="180" />
+        <rect x="255" y="765" width="70" height="135" />
+        <rect x="340" y="740" width="48" height="160" />
+        <rect x="1140" y="760" width="55" height="140" />
+        <rect x="1205" y="710" width="45" height="190" />
+        <!-- Tower silhouette -->
+        <polygon points="1272,560 1280,560 1285,900 1267,900" />
+        <rect x="1264" y="610" width="24" height="14" rx="2" />
+        <rect x="1310" y="745" width="60" height="155" />
+        <rect x="1380" y="770" width="60" height="130" />
+      </g>
+      <!-- Dashed paper plane trail -->
+      <path d="M1110,335 Q1210,330 1295,255" fill="none" stroke="#93c5fd" stroke-width="2" stroke-dasharray="5 6" opacity="0.45" />
+      <polygon points="1305,245 1345,232 1322,268 1317,254" fill="#60a5fa" opacity="0.5" />
+    </svg>
+  </div>
+
+  <!-- Top Navbar -->
+  <header class="ll-topbar">
+    <div class="ll-brand-top">
+      <svg width="34" height="34" viewBox="0 0 40 40" fill="none">
+        <path d="M20 3C12.268 3 6 9.268 6 17c0 9.625 14 20 14 20s14-10.375 14-20c0-7.732-6.268-14-14-14z" fill="#3b82f6" />
+        <circle cx="19.5" cy="16.5" r="5.2" stroke="#ffffff" stroke-width="2.6" />
+        <line x1="23.2" y1="20.2" x2="26.5" y2="23.5" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" />
+      </svg>
+      <span>LostLink</span>
+    </div>
+    <div class="ll-tagline">Moderate &bull; Verify &bull; Secure</div>
+  </header>
+
+  <!-- Centered Split Login Card -->
+  <main class="ll-login-main">
+    <div class="ll-login-card">
+      <!-- Left Illustration Panel -->
+      <div class="ll-login-left">
+        <div class="ll-illustration">
+          <svg viewBox="0 0 260 220" width="230" height="195" fill="none">
+            <!-- Soft background cloud -->
+            <circle cx="130" cy="110" r="82" fill="#dbeafe" opacity="0.65" />
+            <!-- Floating icons -->
+            <circle cx="62" cy="70" r="18" fill="#cbd5f5" opacity="0.7" />
+            <rect x="54" y="64" width="16" height="12" rx="2" fill="#475569" opacity="0.65" />
+            <path d="M58 64v-2a4 4 0 0 1 8 0v2" stroke="#475569" stroke-width="1.6" opacity="0.65" />
+
+            <circle cx="48" cy="126" r="16" fill="#cbd5f5" opacity="0.7" />
+            <path d="M41 128v-3a7 7 0 0 1 14 0v3" stroke="#475569" stroke-width="1.8" opacity="0.65" />
+            <rect x="39" y="127" width="4" height="7" rx="2" fill="#475569" opacity="0.65" />
+            <rect x="53" y="127" width="4" height="7" rx="2" fill="#475569" opacity="0.65" />
+
+            <circle cx="206" cy="86" r="18" fill="#cbd5f5" opacity="0.7" />
+            <rect x="199" y="77" width="14" height="19" rx="2.5" stroke="#475569" stroke-width="1.8" opacity="0.65" />
+            <line x1="204" y1="92" x2="208" y2="92" stroke="#475569" stroke-width="1.8" stroke-linecap="round" opacity="0.65" />
+
+            <!-- Sparkle lines -->
+            <line x1="158" y1="30" x2="164" y2="20" stroke="#2563eb" stroke-width="2.5" stroke-linecap="round" />
+            <line x1="170" y1="38" x2="180" y2="33" stroke="#2563eb" stroke-width="2.5" stroke-linecap="round" />
+            <line x1="173" y1="50" x2="183" y2="52" stroke="#2563eb" stroke-width="2.5" stroke-linecap="round" />
+
+            <!-- 3D Open Box -->
+            <polygon points="82,135 130,115 178,135 130,156" fill="#1e3a8a" />
+            <!-- Left flap -->
+            <polygon points="82,135 66,149 114,170 130,156" fill="#60a5fa" opacity="0.9" />
+            <!-- Right flap -->
+            <polygon points="178,135 194,149 146,170 130,156" fill="#93c5fd" />
+            <!-- Front left face -->
+            <polygon points="82,135 130,156 130,198 82,176" fill="#3b5998" />
+            <!-- Front right face -->
+            <polygon points="178,135 130,156 130,198 178,176" fill="#2b4582" />
+
+            <!-- Location Pin popping out of box -->
+            <path d="M130 42c-16.569 0-30 13.431-30 30 0 21 30 46 30 46s30-25 30-46c0-16.569-13.431-30-30-30z" fill="#2563eb" />
+            <circle cx="130" cy="70" r="18" fill="#1d4ed8" />
+            <circle cx="128.5" cy="68.5" r="8" stroke="#ffffff" stroke-width="3.5" />
+            <line x1="134.5" y1="74.5" x2="140.5" y2="80.5" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" />
+          </svg>
+        </div>
+        <h2>LostLink</h2>
+        <p>A smarter way to find<br />and return lost items.</p>
+      </div>
+
+      <!-- Right Form Panel -->
+      <div class="ll-login-right">
+        <div class="ll-portal-badge">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3zm-1.06 13.54L7.4 12l1.41-1.41 2.12 2.12 4.24-4.24 1.41 1.41-5.64 5.66z"/>
+          </svg>
+          ADMIN PORTAL
+        </div>
+
+        <h1>Welcome Back, Admin</h1>
+        <p class="ll-subtitle">Sign in to access your administration dashboard.</p>
+
+        <form id="adminLoginForm">
+          <div class="ll-field">
+            <label for="email">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="2" y="4" width="20" height="16" rx="2"/>
+                <path d="m22 7-10 6L2 7"/>
+              </svg>
+              Admin Email
+            </label>
+            <input type="email" id="email" placeholder="Enter your admin email" required />
+          </div>
+
+          <div class="ll-field">
+            <label for="password">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="11" width="18" height="11" rx="2"/>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+              </svg>
+              Password
+            </label>
+            <div class="ll-pw-wrap">
+              <input type="password" id="password" placeholder="Enter your password" required />
+              <button type="button" class="ll-eye-btn" id="togglePw" aria-label="Toggle password visibility">
+                <svg id="eyeIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
+                  <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
+                  <line x1="1" y1="1" x2="23" y2="23"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="ll-options-row">
+            <label class="ll-remember">
+              <input type="checkbox" id="rememberMe" />
+              <span>Remember this device</span>
+            </label>
+            <a href="#" class="ll-forgot" onclick="alert('Please contact system administrator to reset admin credentials.'); return false;">Forgot password?</a>
+          </div>
+
+          <button type="submit" class="ll-submit-btn" id="loginBtn">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>
+              <polyline points="10 17 15 12 10 7"/>
+              <line x1="15" y1="12" x2="3" y2="12"/>
+            </svg>
+            Sign In to Dashboard
+          </button>
+
+          <p class="error-msg" id="errorMsg"></p>
+        </form>
+
+        <div class="ll-secure-footer">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/>
+          </svg>
+          Authorized Personnel Only &middot; Secure Access
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="./js/api.js"></script>
+  <script>
+    const snowContainer = document.getElementById('llSnowfall');
+    const flowerSnow = ['â„', 'â…', 'â†', 'â‰', 'âœ»', 'âœ¼'];
+
+    for (let i = 0; i < 58; i++) {
+      const flake = document.createElement('span');
+      flake.className = 'll-snowflake';
+      flake.textContent = flowerSnow[Math.floor(Math.random() * flowerSnow.length)];
+      flake.style.setProperty('--left', `${Math.random() * 100}%`);
+      flake.style.setProperty('--size', `${8 + Math.random() * 17}px`);
+      flake.style.setProperty('--opacity', `${0.45 + Math.random() * 0.55}`);
+      flake.style.setProperty('--duration', `${7 + Math.random() * 9}s`);
+      flake.style.setProperty('--delay', `${-Math.random() * 16}s`);
+      flake.style.setProperty('--drift', `${-80 + Math.random() * 160}px`);
+      flake.style.setProperty('--rotation', `${180 + Math.random() * 540}deg`);
+      flake.style.setProperty('--sway-duration', `${2.5 + Math.random() * 3.5}s`);
+      snowContainer.appendChild(flake);
+    }
+
+    const existing = getAdminUser();
+    if (existing && existing.role === 'admin' && getAdminToken()) {
+      window.location.href = './overview.html';
+    }
+
+    // Remember email if previously saved
+    const savedEmail = localStorage.getItem('lostlink_admin_remember_email');
+    if (savedEmail) {
+      document.getElementById('email').value = savedEmail;
+      document.getElementById('rememberMe').checked = true;
+    }
+
+    // Password show/hide toggle
+    const pwInput = document.getElementById('password');
+    document.getElementById('togglePw').addEventListener('click', () => {
+      const isHidden = pwInput.type === 'password';
+      pwInput.type = isHidden ? 'text' : 'password';
+    });
+
+    document.getElementById('adminLoginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errorMsg = document.getElementById('errorMsg');
+      const btn = document.getElementById('loginBtn');
+      const emailVal = document.getElementById('email').value.trim();
+      errorMsg.textContent = '';
+      btn.disabled = true;
+
+      try {
+        const res = await apiRequest('/auth/login', {
+          method: 'POST',
+          body: JSON.stringify({
+            email: emailVal,
+            password: pwInput.value
+          })
+        });
+
+        if (res.data.user.role !== 'admin') {
+          throw new Error('Access denied. Admin privileges required.');
+        }
+
+        if (document.getElementById('rememberMe').checked) {
+          localStorage.setItem('lostlink_admin_remember_email', emailVal);
+        } else {
+          localStorage.removeItem('lostlink_admin_remember_email');
+        }
+
+        saveAdminAuth(res.data.token, res.data.user);
+        window.location.href = './overview.html';
+      } catch (err) {
+        errorMsg.textContent = err.message;
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
+

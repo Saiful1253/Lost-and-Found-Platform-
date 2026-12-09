@@ -1,0 +1,11 @@
+node_modules/
+.env
+.env.local
+.env.*.local
+!.env.example
+.kilo/
+.playwright-mcp/
+backend/uploads/
+*.log
+.DS_Store
+Thumbs.db
