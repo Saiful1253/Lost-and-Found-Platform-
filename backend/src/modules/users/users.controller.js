@@ -24,29 +24,21 @@ const getProfile = async (req, res, next) => {
  */
 const updateProfile = async (req, res, next) => {
   try {
-    const { full_name, email, phone, avatar_url } = req.body;
+    const { full_name, phone, avatar_url } = req.body;
     const userId = req.user.id;
 
-    if (email) {
-      const normalized = String(email).trim().toLowerCase();
-      const emailOk = /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i.test(normalized);
-      if (!emailOk) return next(new AppError('Please provide a valid email address', 400));
-      const dup = await query('SELECT id FROM users WHERE email = $1 AND id <> $2', [normalized, userId]);
-      if (dup.rowCount > 0) return next(new AppError('This email is already in use', 409));
-    }
-
+    // Email is the login ID and is intentionally immutable, so it is never
+    // updated here even if the client sends a new value.
     const result = await query(
       `UPDATE users
        SET full_name = COALESCE($1, full_name),
-           email = COALESCE($2, email),
-           phone = COALESCE($3, phone),
-           avatar_url = COALESCE($4, avatar_url),
+           phone = COALESCE($2, phone),
+           avatar_url = COALESCE($3, avatar_url),
            updated_at = now()
-       WHERE id = $5
+       WHERE id = $4
        RETURNING id, full_name, email, phone, role, avatar_url, is_active, is_verified, last_login_at, created_at, updated_at`,
       [
         full_name ? String(full_name).trim() : null,
-        email ? String(email).trim().toLowerCase() : null,
         phone !== undefined ? (phone ? String(phone).trim() : null) : null,
         avatar_url !== undefined ? (avatar_url || null) : null,
         userId
