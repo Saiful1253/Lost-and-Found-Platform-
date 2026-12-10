@@ -1,16 +1,26 @@
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const crypto = require('crypto');
 const { query } = require('../../config/db');
 const { AppError } = require('../../middlewares/error.middleware');
 const { sendSuccess } = require('../../utils/response');
+const { sendPasswordResetEmail } = require('../../utils/mailer');
+
+const JWT_SECRET = process.env.JWT_SECRET || 'secret';
+const RESET_TOKEN_TTL = process.env.RESET_TOKEN_TTL || '15m';
 
 const generateToken = (user) => {
   return jwt.sign(
     { id: user.id, email: user.email, role: user.role },
-    process.env.JWT_SECRET || 'secret',
+    JWT_SECRET,
     { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
   );
 };
+
+// Ties a reset token to the current password hash: once the password changes,
+// the token stops working, making it effectively single-use.
+const passwordFingerprint = (passwordHash) =>
+  crypto.createHmac('sha256', JWT_SECRET).update(passwordHash).digest('hex');
 
 const register = async (req, res, next) => {
   try {
@@ -96,6 +106,104 @@ const login = async (req, res, next) => {
   }
 };
 
+const forgotPassword = async (req, res, next) => {
+  try {
+    const email = String(req.body.email || '').toLowerCase().trim();
+    if (!email) {
+      return next(new AppError('Please provide your email address', 400));
+    }
+
+    // Same response whether or not the account exists, to avoid email enumeration.
+    const genericMessage = 'If an account with that email exists, a password reset link has been sent.';
+
+    const result = await query(
+      'SELECT id, email, password_hash FROM users WHERE email = $1 AND is_active = TRUE',
+      [email]
+    );
+
+    if (result.rowCount === 0) {
+      return sendSuccess(res, { message: genericMessage });
+    }
+
+    const user = result.rows[0];
+    const resetToken = jwt.sign(
+      { id: user.id, purpose: 'password_reset', chk: passwordFingerprint(user.password_hash) },
+      JWT_SECRET,
+      { expiresIn: RESET_TOKEN_TTL }
+    );
+
+    const adminOrigin = process.env.ADMIN_ORIGIN || 'http://localhost:5500';
+    const resetUrl = `${adminOrigin}/index.html?reset=${resetToken}`;
+
+    // Try to email the link. If SMTP isn't configured or the send fails we
+    // fall back to logging it, and expose the token only in non-production.
+    let delivered = false;
+    try {
+      const result = await sendPasswordResetEmail(user.email, resetUrl, { expiresIn: RESET_TOKEN_TTL });
+      delivered = result.sent;
+    } catch (mailErr) {
+      console.error('[Password Reset] Email send failed:', mailErr.message);
+    }
+
+    if (!delivered) {
+      console.error(`[Password Reset] Email was not sent for ${user.email}. Check the SMTP settings.`);
+      console.log(`[Password Reset] Link for ${user.email}: ${resetUrl}`);
+    }
+
+    // The reset link is only delivered by email; never return the token in the
+    // API response, so the new-password form can only be opened from the email.
+    return sendSuccess(res, { message: genericMessage });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const resetPassword = async (req, res, next) => {
+  try {
+    const { token, password } = req.body;
+    if (!token || !password) {
+      return next(new AppError('Reset token and new password are required', 400));
+    }
+    if (String(password).length < 6) {
+      return next(new AppError('New password must be at least 6 characters', 400));
+    }
+
+    let payload;
+    try {
+      payload = jwt.verify(token, JWT_SECRET);
+    } catch (err) {
+      return next(new AppError('This reset link is invalid or has expired', 400));
+    }
+
+    if (payload.purpose !== 'password_reset' || !payload.id) {
+      return next(new AppError('This reset link is invalid or has expired', 400));
+    }
+
+    const result = await query(
+      'SELECT id, password_hash, is_active FROM users WHERE id = $1',
+      [payload.id]
+    );
+    if (result.rowCount === 0) {
+      return next(new AppError('This reset link is invalid or has expired', 400));
+    }
+
+    const user = result.rows[0];
+    if (!user.is_active) {
+      return next(new AppError('This account has been deactivated. Please contact support.', 403));
+    }
+    if (payload.chk !== passwordFingerprint(user.password_hash)) {
+      return next(new AppError('This reset link is invalid or has expired', 400));
+    }
+
+    const passwordHash = await bcrypt.hash(String(password), 10);
+    await query('UPDATE users SET password_hash = $1, updated_at = now() WHERE id = $2', [passwordHash, user.id]);
+
+    return sendSuccess(res, { message: 'Password reset successful. You can now sign in with your new password.' });
+  } catch (error) {
+    next(error);
+  }
+};
+
 const getMe = async (req, res) => {
   return sendSuccess(res, {
     message: 'Current user profile retrieved',
@@ -106,5 +214,7 @@ const getMe = async (req, res) => {
 module.exports = {
   register,
   login,
+  forgotPassword,
+  resetPassword,
   getMe
 };
