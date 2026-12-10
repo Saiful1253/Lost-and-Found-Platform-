@@ -162,7 +162,7 @@
               <input type="checkbox" id="rememberMe" />
               <span>Remember this device</span>
             </label>
-            <a href="#" class="ll-forgot" onclick="alert('Please contact system administrator to reset admin credentials.'); return false;">Forgot password?</a>
+            <a href="#" class="ll-forgot" id="forgotLink">Forgot password?</a>
           </div>
 
           <button type="submit" class="ll-submit-btn" id="loginBtn">
@@ -187,10 +187,57 @@
     </div>
   </main>
 
+  <!-- Forgot / Reset password modal -->
+  <div class="ll-modal" id="forgotModal" hidden>
+    <div class="ll-modal-backdrop" data-close></div>
+    <div class="ll-modal-card" role="dialog" aria-modal="true" aria-labelledby="forgotTitle">
+      <button type="button" class="ll-modal-close" id="forgotClose" aria-label="Close">&times;</button>
+
+      <div id="forgotStep1">
+        <h2 id="forgotTitle">Reset your password</h2>
+        <p class="ll-modal-sub">Enter your admin email and we'll send you a secure reset link.</p>
+        <form id="forgotForm">
+          <div class="ll-field">
+            <label for="forgotEmail">Admin Email</label>
+            <input type="email" id="forgotEmail" placeholder="Enter your admin email" required />
+          </div>
+          <p class="error-msg" id="forgotError"></p>
+          <button type="submit" class="ll-submit-btn" id="forgotBtn">Send Reset Link</button>
+        </form>
+      </div>
+
+      <div id="forgotStep2" hidden>
+        <h2>Set a new password</h2>
+        <p class="ll-modal-sub" id="forgotStep2Note">Choose a new password for your account.</p>
+        <form id="resetForm">
+          <div class="ll-field">
+            <label for="newPassword">New Password</label>
+            <input type="password" id="newPassword" placeholder="At least 6 characters" minlength="6" required />
+          </div>
+          <div class="ll-field">
+            <label for="confirmPassword">Confirm New Password</label>
+            <input type="password" id="confirmPassword" placeholder="Re-enter new password" minlength="6" required />
+          </div>
+          <p class="error-msg" id="resetError"></p>
+          <button type="submit" class="ll-submit-btn" id="resetBtn">Reset Password</button>
+        </form>
+      </div>
+
+      <div id="forgotStep3" hidden>
+        <div class="ll-modal-success">
+          <h2 id="forgotDoneTitle">Password updated</h2>
+          <p id="resetDoneMsg">Your password has been reset. You can now sign in.</p>
+        </div>
+        <button type="button" class="ll-submit-btn" id="backToLogin">Back to sign in</button>
+      </div>
+    </div>
+  </div>
+
   <script src="./js/api.js"></script>
   <script>
     const snowContainer = document.getElementById('llSnowfall');
-    const flowerSnow = ['â„', 'â…', 'â†', 'â‰', 'âœ»', 'âœ¼'];
+    const flowerSnow = [0x2744, 0x2745, 0x2746, 0x2749, 0x273B, 0x273C]
+      .map((codePoint) => String.fromCodePoint(codePoint));
 
     for (let i = 0; i < 58; i++) {
       const flake = document.createElement('span');
@@ -207,8 +254,10 @@
       snowContainer.appendChild(flake);
     }
 
+    // A reset link must open the reset form even if an admin is already logged in.
+    const hasResetLink = new URLSearchParams(window.location.search).get('reset');
     const existing = getAdminUser();
-    if (existing && existing.role === 'admin' && getAdminToken()) {
+    if (!hasResetLink && existing && existing.role === 'admin' && getAdminToken()) {
       window.location.href = './overview.html';
     }
 
@@ -261,6 +310,127 @@
         btn.disabled = false;
       }
     });
+
+    // ---- Forgot / Reset password flow ----
+    const forgotModal = document.getElementById('forgotModal');
+    const forgotStep1 = document.getElementById('forgotStep1');
+    const forgotStep2 = document.getElementById('forgotStep2');
+    const forgotStep3 = document.getElementById('forgotStep3');
+    let resetToken = '';
+
+    const showForgotStep = (step) => {
+      forgotStep1.hidden = step !== 1;
+      forgotStep2.hidden = step !== 2;
+      forgotStep3.hidden = step !== 3;
+    };
+
+    const openForgotModal = () => {
+      document.getElementById('forgotError').textContent = '';
+      document.getElementById('resetError').textContent = '';
+      document.getElementById('forgotEmail').value = document.getElementById('email').value.trim();
+      forgotModal.hidden = false;
+      showForgotStep(1);
+      document.getElementById('forgotEmail').focus();
+    };
+
+    const closeForgotModal = () => {
+      forgotModal.hidden = true;
+    };
+
+    document.getElementById('forgotLink').addEventListener('click', (e) => {
+      e.preventDefault();
+      resetToken = '';
+      openForgotModal();
+    });
+    document.getElementById('forgotClose').addEventListener('click', closeForgotModal);
+    forgotModal.querySelectorAll('[data-close]').forEach((el) => el.addEventListener('click', closeForgotModal));
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !forgotModal.hidden) closeForgotModal();
+    });
+
+    document.getElementById('forgotForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errEl = document.getElementById('forgotError');
+      const btn = document.getElementById('forgotBtn');
+      errEl.textContent = '';
+      btn.disabled = true;
+      btn.textContent = 'Sending...';
+
+      try {
+        const res = await apiRequest('/auth/forgot-password', {
+          method: 'POST',
+          body: JSON.stringify({ email: document.getElementById('forgotEmail').value.trim() })
+        });
+
+        // The new-password form is never shown here; it opens only from the
+        // link inside the email.
+        const sentTo = document.getElementById('forgotEmail').value.trim();
+        document.getElementById('forgotDoneTitle').textContent = 'Check your email';
+        document.getElementById('resetDoneMsg').textContent =
+          `A password reset link has been sent${sentTo ? ' to ' + sentTo : ''}. ` +
+          'Open it and follow the steps to set a new password. The link expires in 15 minutes.';
+        showForgotStep(3);
+      } catch (err) {
+        errEl.textContent = err.message;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Send Reset Link';
+      }
+    });
+
+    document.getElementById('resetForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errEl = document.getElementById('resetError');
+      const btn = document.getElementById('resetBtn');
+      const pw = document.getElementById('newPassword').value;
+      const confirm = document.getElementById('confirmPassword').value;
+      errEl.textContent = '';
+
+      if (pw !== confirm) {
+        errEl.textContent = 'Passwords do not match.';
+        return;
+      }
+      if (!resetToken) {
+        errEl.textContent = 'This reset link is invalid or has expired. Please request a new one.';
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = 'Resetting...';
+      try {
+        const res = await apiRequest('/auth/reset-password', {
+          method: 'POST',
+          body: JSON.stringify({ token: resetToken, password: pw })
+        });
+        const resetEmail = document.getElementById('forgotEmail').value.trim();
+        if (resetEmail) document.getElementById('email').value = resetEmail;
+        document.getElementById('password').value = '';
+        resetToken = '';
+        document.getElementById('forgotDoneTitle').textContent = 'Password updated';
+        document.getElementById('resetDoneMsg').textContent = res.message;
+        showForgotStep(3);
+      } catch (err) {
+        errEl.textContent = err.message;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Reset Password';
+      }
+    });
+
+    document.getElementById('backToLogin').addEventListener('click', () => {
+      closeForgotModal();
+      document.getElementById('password').focus();
+    });
+
+    // Support deep links like index.html?reset=<token> (from email / reset URL).
+    const urlResetToken = new URLSearchParams(window.location.search).get('reset');
+    if (urlResetToken) {
+      resetToken = urlResetToken;
+      forgotModal.hidden = false;
+      document.getElementById('forgotStep2Note').textContent = 'Enter and confirm your new password below.';
+      showForgotStep(2);
+      document.getElementById('newPassword').focus();
+    }
   </script>
 </body>
 </html>
