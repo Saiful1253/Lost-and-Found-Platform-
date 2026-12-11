@@ -86,6 +86,13 @@ Once you review this plan, we will implement each phase sequentially:
   - [x] `GET /api/v1/admin/pending-cases`, `GET /api/v1/admin/audit-logs`
   - [x] `PATCH /api/v1/admin/chat-permissions/:id`, `PATCH /api/v1/admin/location-requests/:id`
 
+### Phase 6: Admin Map (Completed ✅)
+- **Tables covered**: `found_items`, `lost_reports`
+- **Implemented**:
+  - [x] `GET /api/v1/admin/map-points` (found + lost reports with coordinates)
+  - [x] Admin panel `map.html` with Leaflet + OpenStreetMap markers and filters
+  - [x] No external map API key required
+
 ---
 
 ## ⚙️ How to Run the Initial 20% Backend
