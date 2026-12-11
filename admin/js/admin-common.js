@@ -9,7 +9,24 @@ function requireAdminAuth() {
   const nameEl = document.getElementById('adminName');
   if (nameEl) nameEl.textContent = user.full_name || 'Admin';
   renderTopbarAvatar(user);
+  syncAdminProfile();
   return user;
+}
+
+let _profileSynced = false;
+function syncAdminProfile() {
+  if (_profileSynced || typeof apiRequest !== 'function') return;
+  _profileSynced = true;
+  apiRequest('/users/profile').then((res) => {
+    const profile = res && res.data;
+    if (!profile) return;
+    const current = getAdminUser() || {};
+    const merged = { ...current, ...profile };
+    saveAdminAuth(getAdminToken(), merged);
+    const nameEl = document.getElementById('adminName');
+    if (nameEl) nameEl.textContent = merged.full_name || 'Admin';
+    renderTopbarAvatar(merged);
+  }).catch(() => {});
 }
 
 function renderTopbarAvatar(user) {
