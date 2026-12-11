@@ -36,9 +36,11 @@ function fillProfileForm(data) {
   document.getElementById('profileEmailPreview').textContent = data.email || '-';
   setAvatar(data.avatar_url, data.full_name);
   const current = getAdminUser() || {};
-  saveAdminAuth(getAdminToken(), { ...current, ...data });
+  const updatedUser = { ...current, ...data };
+  saveAdminAuth(getAdminToken(), updatedUser);
   const nameEl = document.getElementById('adminName');
   if (nameEl) nameEl.textContent = data.full_name || 'Admin';
+  if (typeof renderTopbarAvatar === 'function') renderTopbarAvatar(updatedUser);
 }
 
 async function loadPageData() {
