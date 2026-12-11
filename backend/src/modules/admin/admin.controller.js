@@ -323,6 +323,50 @@ const getClaimsAdmin = async (req, res, next) => {
 };
 
 /**
+ * Map points: every found item / lost report that has saved coordinates.
+ * Admin-only, so exact locations are always returned.
+ */
+const getMapPoints = async (req, res, next) => {
+  try {
+    const [found, lost] = await Promise.all([
+      query(`
+        SELECT
+          fi.id, 'found' AS type, fi.title, fi.status::text AS status,
+          fi.date_found AS item_date, fi.location_text,
+          fi.latitude::float8 AS latitude, fi.longitude::float8 AS longitude,
+          fi.is_location_public, u.full_name AS reporter_name, u.email AS reporter_email,
+          c.name AS category_name
+        FROM found_items fi
+        JOIN users u ON u.id = fi.finder_id
+        LEFT JOIN categories c ON c.id = fi.category_id
+        WHERE fi.latitude IS NOT NULL AND fi.longitude IS NOT NULL
+        ORDER BY fi.created_at DESC
+      `),
+      query(`
+        SELECT
+          lr.id, 'lost' AS type, lr.title, lr.status::text AS status,
+          lr.date_lost AS item_date, lr.location_text,
+          lr.latitude::float8 AS latitude, lr.longitude::float8 AS longitude,
+          NULL::boolean AS is_location_public, u.full_name AS reporter_name,
+          u.email AS reporter_email, c.name AS category_name
+        FROM lost_reports lr
+        JOIN users u ON u.id = lr.owner_id
+        LEFT JOIN categories c ON c.id = lr.category_id
+        WHERE lr.latitude IS NOT NULL AND lr.longitude IS NOT NULL
+        ORDER BY lr.created_at DESC
+      `)
+    ]);
+
+    return sendSuccess(res, {
+      data: { found: found.rows, lost: lost.rows },
+      meta: { found: found.rowCount, lost: lost.rowCount }
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
  * Approve or reject a chat permission request
  */
 const reviewChatPermission = async (req, res, next) => {
@@ -485,6 +529,7 @@ module.exports = {
   getFoundItemsAdmin,
   getLostReportsAdmin,
   getClaimsAdmin,
+  getMapPoints,
   reviewChatPermission,
   reviewLocationRequest,
   getAuditLogs,
