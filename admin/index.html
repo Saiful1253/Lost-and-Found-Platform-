@@ -302,7 +302,17 @@
           localStorage.removeItem('lostlink_admin_remember_email');
         }
 
-        saveAdminAuth(res.data.token, res.data.user);
+        let user = res.data.user;
+        saveAdminAuth(res.data.token, user);
+        if (user.avatar_url === undefined) {
+          try {
+            const prof = await apiRequest('/users/profile');
+            if (prof && prof.data) {
+              user = { ...user, ...prof.data };
+              saveAdminAuth(res.data.token, user);
+            }
+          } catch (_) {}
+        }
         window.location.href = './overview.html';
       } catch (err) {
         errorMsg.textContent = err.message;
