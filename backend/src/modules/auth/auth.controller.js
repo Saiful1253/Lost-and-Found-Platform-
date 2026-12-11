@@ -71,7 +71,7 @@ const login = async (req, res, next) => {
     }
 
     const result = await query(
-      `SELECT id, full_name, email, password_hash, phone, role, is_active, is_verified
+      `SELECT id, full_name, email, password_hash, phone, role, avatar_url, is_active, is_verified
        FROM users WHERE email = $1`,
       [email.toLowerCase().trim()]
     );
