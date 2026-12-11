@@ -27,21 +27,24 @@ const updateProfile = async (req, res, next) => {
     const { full_name, phone, avatar_url } = req.body;
     const userId = req.user.id;
 
+    const hasAvatar = Object.prototype.hasOwnProperty.call(req.body, 'avatar_url');
+
     // Email is the login ID and is intentionally immutable, so it is never
     // updated here even if the client sends a new value.
     const result = await query(
       `UPDATE users
        SET full_name = COALESCE($1, full_name),
            phone = COALESCE($2, phone),
-           avatar_url = COALESCE($3, avatar_url),
+           avatar_url = CASE WHEN $5 THEN $3 ELSE avatar_url END,
            updated_at = now()
        WHERE id = $4
        RETURNING id, full_name, email, phone, role, avatar_url, is_active, is_verified, last_login_at, created_at, updated_at`,
       [
         full_name ? String(full_name).trim() : null,
         phone !== undefined ? (phone ? String(phone).trim() : null) : null,
-        avatar_url !== undefined ? (avatar_url || null) : null,
-        userId
+        hasAvatar ? (avatar_url || null) : null,
+        userId,
+        hasAvatar
       ]
     );
 
