@@ -11,6 +11,7 @@ router.get('/users', adminController.getUsers);
 router.get('/found-items', adminController.getFoundItemsAdmin);
 router.get('/lost-reports', adminController.getLostReportsAdmin);
 router.get('/claims', adminController.getClaimsAdmin);
+router.get('/map-points', adminController.getMapPoints);
 router.patch('/chat-permissions/:id', adminController.reviewChatPermission);
 router.patch('/location-requests/:id', adminController.reviewLocationRequest);
 router.get('/audit-logs', adminController.getAuditLogs);
