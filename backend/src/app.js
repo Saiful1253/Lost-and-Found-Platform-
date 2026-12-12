@@ -12,9 +12,15 @@ const app = express();
 // Security HTTP headers
 app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 
-// CORS Configuration
+// CORS Configuration — CLIENT_ORIGIN accepts a comma-separated list so the
+// admin (5500), finder (5501) and item owner (5502) panels can all connect.
+const allowedOrigins = String(process.env.CLIENT_ORIGIN || '*')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
 app.use(cors({
-  origin: process.env.CLIENT_ORIGIN || '*',
+  origin: allowedOrigins.includes('*') ? '*' : allowedOrigins,
   credentials: true
 }));
 
