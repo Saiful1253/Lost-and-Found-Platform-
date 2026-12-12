@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <header id="site-header"></header>
+
+  <main class="page">
+    <div class="container">
+      <div class="page-head">
+        <div>
+          <h1>My found posts</h1>
+          <p id="myItemsCount">Loading…</p>
+        </div>
+        <a class="btn btn-primary" href="post-found.html">Post found item</a>
+      </div>
+
+      <p class="error-text" id="myItemsError"></p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Item</th>
+              <th>Date found</th>
+              <th>Status</th>
+              <th>Claims</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="myItemsBody">
+            <tr><td colspan="5"><div class="skeleton" style="height:2.5rem"></div></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div id="myItemsEmpty" class="hidden"></div>
+
+      <div class="card mt-2">
+        <h2 class="card-title">How status changes work</h2>
+        <p class="card-sub">
+          Mark an item <strong>returned</strong> once the owner has it back — it leaves the public grid.
+          A post with a verified claim cannot be edited or removed.
+        </p>
+      </div>
+    </div>
+  </main>
+
+  <footer id="site-footer"></footer>
+
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/layout.js"></script>
+  <script src="js/my-items.js"></script>
+</body>
+</html>
