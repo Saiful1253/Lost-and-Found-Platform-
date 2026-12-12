@@ -1,7 +1,7 @@
 # LostLink — Finder & Item Owner Panel Plan (v2)
 
-**Status:** plan only. No code written yet.
-**Scope:** the two missing user-facing panels: `finder/` and `item_owner/`.
+**Status:** Phases 0–2 implemented (public catalog, auth, posting, my posts, map picker). Phases 3–7 are still planned.
+**Scope:** the two user-facing panels: `finder/` and `item_owner/`.
 **Out of scope:** admin panel, admin Leaflet map (already done), AI chatbot (later phase).
 
 সংক্ষেপে: দুই প্যানেলই **public-first** — primeiro e ecommerce-এর মতো found item-এর কার্ড দেখাবে, কোনো login লাগবে না। উপরে ডান পাশে **Sign In / Sign Up**। Found post করতে sign up বাধ্যতামূলক। Item owner product দেখতে পারবে, কিন্তু বিস্তারিত তথ্য দেখতে sign in/sign up লাগবে।
@@ -44,6 +44,18 @@
 
 ## 2. Current state (verified)
 
+### Implemented today (Phases 0–2)
+
+| Area | Delivered |
+|---|---|
+| Panels | `finder/` (port 5501) and `item_owner/` (port 5502) with shared JS/CSS; public grid, auth pages, dashboard, profile, notifications |
+| Backend reads | `GET /items/found` now returns **summary only**; gated `GET /items/found/:id`; `GET /items/found/mine`; `GET /items/lost/mine` |
+| Backend writes | `PUT` / `DELETE` / `PATCH …/status` for found items and lost reports; `PATCH /notifications/read-all` |
+| Auth | Forgot-password accepts `panel: finder \| item_owner` and builds reset links to the matching panel |
+| Map | Leaflet + OSM picker on post forms; admin map shows found + lost markers via `GET /admin/map-points` |
+| CORS/env | `CLIENT_ORIGIN` accepts a comma-separated list (5500/5501/5502) |
+| Verification | API lifecycle + Playwright UI flows passed: guest browse → gate → signup → detail → post with pin → edit/status/delete → claim request → location request |
+
 ### Backend endpoints that already exist
 
 | Area | Endpoints |
@@ -59,16 +71,13 @@
 | Reports | `POST /reports` |
 | Notifications | `GET /notifications`, `PATCH /notifications/:id/read` |
 
-### What is missing (blocking the panels)
+### What is still missing (next phases)
 
-- `finder/` and `item_owner/` are empty.
-- No item detail endpoint, no "my posts" endpoint, no edit/delete, no status change (returned / recovered).
-- No finder-side claims inbox (finder cannot see claims on own found items).
-- No endpoint to read claim proofs (only upload).
-- Browse cannot filter by location or date.
-- No map picker anywhere; lat/lng can only be sent by hand.
-- Public list currently returns `description` and `location_text` — must be trimmed for the sign-in gate.
-- No UI for location request / chat permission / report / notifications.
+- Finder-side claims inbox (`claims.html`) and endpoint to read claim proofs.
+- Chat permission request + conversation UI (`chat.html`).
+- Date/location filters and sort on the public catalog.
+- Owner `claims.html` (my claims + status + review note + extra proof upload).
+- Dashboards: chat counters; claim review actions for finders.
 
 ---
 
@@ -240,29 +249,29 @@ Verify before coding: `disputes` resolution columns; whether `listing_reports` n
 
 ## 7. Phases (updated for public-first)
 
-### Phase 0 — Shared foundation (½ day)
+### Phase 0 — Shared foundation (½ day) — ✅ Done
 - Static servers: finder 5501, item_owner 5502.
 - `api.js`, `auth.js`, `layout.js` (guest header + logged-in header), `map.js`, `validate.js`, shared CSS.
 - Backend CORS for both origins.
 - **Done when:** both panels open on a public page with Sign In / Sign Up in the top-right.
 
-### Phase 1 — Public catalog + auth (1.5 days)
+### Phase 1 — Public catalog + auth (1.5 days) — ✅ Done
 - `GET /items/found` trimmed to summary fields.
 - Public grid with search, category, pagination, loading/empty/error states, card → sign-in gate.
 - Sign in, sign up, forgot/reset password in both panels; `?next=` redirect back.
 - Profile basics.
 - **Done when:** a guest can browse cards, cannot see details, and can register/login and return to the page they wanted.
 
-### Phase 2 — Posting + my posts + map picker (2 days)
+### Phase 2 — Posting + my posts + map picker (2 days) — ✅ Done
 - Backend: `mine`, detail (gated), location, edit, delete, status.
 - Finder: `post-found.html`, `found-items.html`.
 - Owner: `post-lost.html`, `lost-reports.html`.
 - Leaflet picker → lat/lng; photo preview + validation.
 - **Done when:** a post created with a map pin appears in My Posts, can be edited, marked returned/recovered, and shows on the admin map.
 
-### Phase 3 — Owner browse + item detail (gated) + claim (2 days)
-- Backend: date/location filters, gated detail, claim list-my already exists.
-- Owner: `item-detail.html` with sign-in gate, claim form, location request, chat request, report.
+### Phase 3 — Owner browse + item detail (gated) + claim (2 days) — 🟡 Mostly done
+- Backend: date/location filters not done; gated detail + claim list-my already done.
+- Owner: `item-detail.html` with sign-in gate, claim form, location request, report done; chat request still pending.
 - **Done when:** guest is forced to sign in for details; owner can claim; admin sees it in the pending queue.
 
 ### Phase 4 — Finder claims inbox + proofs (1.5 days)
