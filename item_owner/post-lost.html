@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <header id="site-header"></header>
+
+  <main class="page">
+    <div class="container" style="max-width: 860px;">
+      <div class="page-head">
+        <div>
+          <h1 id="postHeading">Report a lost item</h1>
+          <p id="postSub">Tell us what you lost.</p>
+        </div>
+        <a class="btn btn-ghost" href="lost-reports.html">Back to my reports</a>
+      </div>
+
+      <form id="postForm" class="card" novalidate>
+        <div class="form-grid">
+          <div class="form-group full">
+            <label for="postTitle">Item title *</label>
+            <input type="text" id="postTitle" maxlength="180" placeholder="e.g. Black leather wallet with a blue card holder" required>
+          </div>
+
+          <div class="form-group">
+            <label for="postCategory">Category</label>
+            <select id="postCategory">
+              <option value="">Select a category</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="postDate">Date lost</label>
+            <input type="date" id="postDate">
+          </div>
+
+          <div class="form-group full">
+            <label for="postDescription">Description</label>
+            <textarea id="postDescription" maxlength="2000"
+              placeholder="Describe the item, distinguishing marks, and where you think you lost it."></textarea>
+            <span class="hint">A clear description helps the community match a found item to your report.</span>
+          </div>
+
+          <div class="form-group full" id="photoField">
+            <label for="postPhoto">Photo <span class="muted small">(JPG, PNG or WEBP, max 5 MB)</span></label>
+            <input type="file" id="postPhoto" accept="image/jpeg,image/png,image/webp" class="file-input">
+            <img id="photoPreview" class="hidden mt-1" alt="Selected photo preview"
+                 style="max-height: 220px; border-radius: 10px; border: 1px solid var(--border);">
+            <img id="currentPhoto" class="hidden mt-1" alt="Current photo"
+                 style="max-height: 220px; border-radius: 10px; border: 1px solid var(--border);">
+            <span class="hint">A photo of the item (or a similar listing image) helps identify it.</span>
+          </div>
+
+          <div class="form-group full">
+            <label for="postLocationText">Area / landmark</label>
+            <input type="text" id="postLocationText" maxlength="255" placeholder="e.g. Near Dhanmondi Lake, Road 8">
+            <span class="hint">Where you think the item was lost.</span>
+          </div>
+        </div>
+
+        <div class="mt-2">
+          <label class="small muted" style="font-weight:600">Pin the location on the map <span class="muted">(optional)</span></label>
+          <div id="locationMap" class="map-box" role="application" aria-label="Location picker map"></div>
+          <p class="coord-line" id="mapHint">No pin selected yet. Click the map to drop a pin.</p>
+          <div class="action-row">
+            <button type="button" class="btn btn-outline btn-sm" id="useMyLocation">Use my location</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="clearLocation">Clear pin</button>
+          </div>
+          <div class="form-grid mt-1">
+            <div class="form-group">
+              <label for="postLat">Latitude</label>
+              <input type="text" id="postLat" inputmode="decimal" placeholder="Selected from the map" readonly>
+            </div>
+            <div class="form-group">
+              <label for="postLng">Longitude</label>
+              <input type="text" id="postLng" inputmode="decimal" placeholder="Selected from the map" readonly>
+            </div>
+          </div>
+          <p class="hint">The pin helps admins match reports with found items and appears on the admin map.</p>
+        </div>
+
+        <p class="error-text mt-2" id="postError" role="alert"></p>
+
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary" id="postBtn">Publish lost report</button>
+          <button type="button" class="btn btn-ghost hidden" id="cancelPostBtn">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </main>
+
+  <footer id="site-footer"></footer>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/layout.js"></script>
+  <script src="js/validate.js"></script>
+  <script src="js/map.js"></script>
+  <script src="js/post-item.js"></script>
+</body>
+</html>
