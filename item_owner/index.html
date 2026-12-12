@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Browse found items reported by the LostLink community. Sign in to see full details and claim your item.">
+  
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <header id="site-header"></header>
+
+  <main>
+    <section class="hero">
+      <div class="container">
+        <h1>Lost something? See what the community has found.</h1>
+        <p>Browse found items without signing in. Sign in to see full descriptions, claim your
+          item, and request the exact location once an admin approves it.</p>
+        <form class="search-bar" id="catalogFilters" role="search">
+          <input type="search" id="catalogSearch" placeholder="Search found items by title…" aria-label="Search found items">
+          <select id="catalogCategory" aria-label="Filter by category">
+            <option value="">All categories</option>
+          </select>
+          <button type="submit" class="btn btn-primary">Search</button>
+        </form>
+      </div>
+    </section>
+
+    <section class="page">
+      <div class="container">
+        <div class="page-head">
+          <div>
+            <h1>Found Items</h1>
+            <p id="catalogCount">Loading found items…</p>
+          </div>
+          <a id="catalogPostBtn" class="btn btn-outline" href="signup.html?next=post-lost.html">Sign up to report a lost item</a>
+        </div>
+
+        <div class="grid" id="catalogGrid" aria-live="polite"></div>
+
+        <div class="center mt-2 hidden" id="catalogMoreWrap">
+          <button type="button" class="btn btn-outline" id="catalogMore">Load more</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer id="site-footer"></footer>
+
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/layout.js"></script>
+  <script src="js/catalog.js"></script>
+</body>
+</html>
