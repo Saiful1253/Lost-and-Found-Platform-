@@ -132,8 +132,18 @@ const forgotPassword = async (req, res, next) => {
       { expiresIn: RESET_TOKEN_TTL }
     );
 
-    const adminOrigin = process.env.ADMIN_ORIGIN || 'http://localhost:5500';
-    const resetUrl = `${adminOrigin}/index.html?reset=${resetToken}`;
+    // The request may come from the admin, finder or item-owner panel. Each
+    // panel has its own reset page, so the link must point back to the panel
+    // that asked for it.
+    const panelOrigins = {
+      admin: process.env.ADMIN_ORIGIN || 'http://localhost:5500',
+      finder: process.env.FINDER_ORIGIN || 'http://localhost:5501',
+      item_owner: process.env.OWNER_ORIGIN || 'http://localhost:5502'
+    };
+    const panel = ['finder', 'item_owner'].includes(req.body.panel) ? req.body.panel : 'admin';
+    const resetUrl = panel === 'admin'
+      ? `${panelOrigins.admin}/index.html?reset=${resetToken}`
+      : `${panelOrigins[panel]}/reset-password.html?token=${resetToken}`;
 
     // Try to email the link. If SMTP isn't configured or the send fails we
     // fall back to logging it, and expose the token only in non-production.
