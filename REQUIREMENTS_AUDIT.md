@@ -10,8 +10,8 @@ Legend: **Implemented** = code exists and covers the requirement · **Partial** 
 - **Database design: strong.** The schema covers users, categories, found items, lost reports, photos, location requests, claims, proofs, disputes, listing/message reports, chat permissions, conversations, messages, notifications, audit logs, platform settings and chatbot tables.
 - **Backend API: broad but incomplete.** Auth, items, claims, chat, notifications and many admin reads exist. Several approval/moderation, edit/delete, chatbot and settings endpoints do not.
 - **Admin panel: usable for monitoring and some moderation.** It can list data and approve/reject location and chat requests and claims. It cannot block users, edit/delete categories, action reports/disputes, or view proofs/messages.
-- **Finder and Item Owner frontends: not built.** `finder/` and `item_owner/` are empty folders, so all end-user requirements currently have **no UI** even where the API exists.
-- **Map:** coordinates were stored in the database but no map UI existed. A Leaflet/OpenStreetMap admin page and backend map endpoint were added in this change (see bottom).
+- **Finder and Item Owner frontends: built through Phase 2.** `finder/` (5501) and `item_owner/` (5502) now have a public-first catalog, auth pages, dashboards, profiles, notifications, post forms with a Leaflet map picker, and my-posts management. Claims inbox and chat pages are still pending.
+- **Map:** Leaflet/OpenStreetMap is now used in the admin map and in both post forms (no API key). Exact coordinates still stay off the public/owner pages until an admin approves a location request.
 
 ---
 
@@ -30,7 +30,7 @@ Legend: **Implemented** = code exists and covers the requirement · **Partial** 
 | See dashboard statistics and reports | Partial | `GET /admin/summary` + `admin/overview.html` show counts. No report export or time-series reporting. |
 | Manage chatbot and platform settings | Missing | `platform_settings` and `chatbot_settings` tables exist, but there are no general settings or chatbot APIs/UI. |
 | Keep Finder details and found location hidden from Item Owners | Implemented (backend) | `v_public_found_items` masks `location_text`/coordinates until `is_location_public` is true and does not expose finder identity. |
-| Review location requests; show location only after approval | Implemented (backend) | `POST /items/:id/request-location`; `PATCH /admin/location-requests/:id`; DB trigger `apply_location_approval` sets `is_location_public`. UI for end users is missing, admin queue exists. |
+| Review location requests; show location only after approval | Implemented (backend + owner UI) | `POST /items/:id/request-location`; `PATCH /admin/location-requests/:id`; DB trigger `apply_location_approval` sets `is_location_public`. Item owners can submit a request from `item-detail.html` and see the area once approved; admin queue exists. |
 
 ---
 
@@ -38,16 +38,16 @@ Legend: **Implemented** = code exists and covers the requirement · **Partial** 
 
 | Requirement | Status | Evidence / gap |
 |---|---|---|
-| Create account, log in, edit profile | Partial | API complete (`/auth/*`, `/users/profile`, avatar). `finder/` UI is empty. |
-| Post found item with photos, name, category, description, date, place | Partial | `POST /items/found` supports one photo upload. No multi-photo support; no finder UI. |
-| Choose the found place on a map | Missing | API accepts `latitude`/`longitude`, but there is no map picker anywhere. |
-| Edit or delete own posts | Missing | No `PUT/DELETE /items/found/:id`. |
-| See claims on their items and check proof | Missing | No endpoint that lists claims for the finder’s own items; no endpoint to read claim proofs. |
-| Chat privately after admin permission | Partial | Permission + conversation + message APIs exist, approval gate enforced. No finder UI. |
-| Get notifications about messages and claim updates | Partial | DB triggers create notifications; `GET /notifications` and mark-read exist. No finder UI. |
-| Check status of posts | Partial | `found_items.status` exists; no endpoint/UI to change it. |
-| Mark item as returned | Missing | No status-update endpoint (`returned` exists only as an enum value). |
-| See old posts and claim history | Partial | `GET /claims/my` exists; no “my found items” endpoint. No UI. |
+| Create account, log in, edit profile | Implemented | Auth + profile API and the finder UI (`signin`, `signup`, `forgot/reset`, `profile`) are wired together. |
+| Post found item with photos, name, category, description, date, place | Implemented (one photo) | `POST /items/found` + `post-found.html` with photo preview and map pin. Multi-photo is still a future enhancement. |
+| Choose the found place on a map | Implemented | `post-found.html` Leaflet/OpenStreetMap picker writes `latitude`/`longitude`; “Use my location” supported. |
+| Edit or delete own posts | Implemented | `PUT/DELETE /items/found/:id` + `found-items.html` actions (blocked after a verified claim). |
+| See claims on their items and check proof | Missing | No endpoint that lists claims for the finder’s own items; no endpoint to read claim proofs; no claims inbox page. |
+| Chat privately after admin permission | Partial | Permission + conversation + message APIs exist, approval gate enforced. Chat UI not built yet. |
+| Get notifications about messages and claim updates | Implemented | DB triggers create notifications; `GET /notifications`, mark-read, read-all + `notifications.html`. |
+| Check status of posts | Implemented | Status pills on `found-items.html` and the item detail page. |
+| Mark item as returned | Implemented | `PATCH /items/found/:id/status` (`active|matched → returned`) + “Mark returned” action. |
+| See old posts and claim history | Partial | `GET /items/found/mine` + `found-items.html` cover posts; finder-side claim history is still pending. |
 | Ask the AI chatbot for help | Missing | Chatbot tables only; no API and no UI. |
 
 ---
@@ -56,22 +56,22 @@ Legend: **Implemented** = code exists and covers the requirement · **Partial** 
 
 | Requirement | Status | Evidence / gap |
 |---|---|---|
-| Create account, log in, edit profile | Partial | API complete; `item_owner/` UI is empty. |
-| Post lost item with photos, name, category, description, date, place | Partial | `POST /items/lost` supports one photo. No owner UI. |
-| Choose the lost place on a map | Missing | Coordinates accepted only through the API; no map picker. |
-| Search found items by name, category, location and date | Partial | `GET /items/found` supports text (`title/description`) and `category_id` only. No location/date filters, no UI. |
-| Open a found item and see details | Partial | List endpoint exists; no dedicated detail endpoint; no UI. |
-| Send a claim with proof | Partial | `POST /claims` + `POST /claims/:id/proofs` exist. No owner UI. |
-| Chat privately after admin permission | Partial | Same chat APIs as finder; no owner UI. |
-| Get notifications about messages and claim updates | Partial | Backend yes; no owner UI. |
-| Track lost reports and claim status | Partial | `GET /claims/my` for claims; no “my lost reports” endpoint. No UI. |
-| Edit or delete own lost reports | Missing | No `PUT/DELETE /items/lost/:id`. |
-| Report fake or suspicious listings | Partial | `POST /reports` exists; no owner UI. |
-| Mark item as recovered | Missing | No status-update endpoint. |
-| See old reports and claim history | Partial | Claim history only; no lost-report history endpoint. No UI. |
+| Create account, log in, edit profile | Implemented | Auth + profile API and the owner UI (`signin`, `signup`, `forgot/reset`, `profile`) are wired together. |
+| Post lost item with photos, name, category, description, date, place | Implemented (one photo) | `POST /items/lost` + `post-lost.html` with photo preview and map pin. |
+| Choose the lost place on a map | Implemented | `post-lost.html` Leaflet/OpenStreetMap picker writes `latitude`/`longitude`; “Use my location” supported. |
+| Search found items by name, category, location and date | Partial | Public catalog supports text + category. Location/date filters are not built yet. |
+| Open a found item and see details | Implemented | Gated `GET /items/found/:id` + `item-detail.html`; guests are redirected to sign in/up. |
+| Send a claim with proof | Partial | `POST /claims` + claim form on `item-detail.html`; proof upload UI is still pending. |
+| Chat privately after admin permission | Partial | Same chat APIs as finder; no owner chat UI yet. |
+| Get notifications about messages and claim updates | Implemented | `notifications.html` with mark-read and read-all. |
+| Track lost reports and claim status | Partial | `lost-reports.html` + owner dashboard claim counts work; a dedicated claims list page is still pending. |
+| Edit or delete own lost reports | Implemented | `PUT/DELETE /items/lost/:id` + `lost-reports.html` actions. |
+| Report fake or suspicious listings | Implemented | “Report listing” form on `item-detail.html` → `POST /reports`. |
+| Mark item as recovered | Implemented | `PATCH /items/lost/:id/status` + “Mark recovered” action. |
+| See old reports and claim history | Partial | `lost-reports.html` covers report history; per-claim history UI is still pending. |
 | Ask the AI chatbot | Missing | No implementation. |
-| See found post but not finder details/location | Implemented (backend) | Public view excludes finder identity and hides coordinates/location text until approved. |
-| Ask admin for permission to see location | Partial | `POST /items/:id/request-location` exists; no owner UI. |
+| See found post but not finder details/location | Implemented | Backend masks finder identity and unapproved location; the detail page shows only “Reported by a Finder” and a masked area. |
+| Ask admin for permission to see location | Implemented | “Request exact location” on `item-detail.html` → `POST /items/:id/request-location`. |
 
 ---
 
@@ -81,26 +81,26 @@ Legend: **Implemented** = code exists and covers the requirement · **Partial** 
 |---|---|---|
 | Security: hashed passwords, secure login, role-based pages, protected chats/proofs | Partial | bcrypt hashing, JWT, `authenticate`/`authorize`, Helmet, CORS, parameterized SQL, upload MIME filter. Gaps: JWT falls back to `'secret'` when env is missing, no rate limiting, no email verification, no HTTPS enforcement, admin token stored in `localStorage`. |
 | Performance: pages ≈3s, search <2s, ~500 concurrent users | Partial | GIN/trigram and filter indexes, connection pool (`max: 20`) exist. No load testing or query benchmarks; target is unverified. |
-| Usability: simple design, easy first-time posting | Partial | Admin UI is clear and responsive. Finder/owner flows have no UI yet. |
-| Reliability: correct saving, ownership checks, consistent records | Partial | FKs, item-creation transactions, chat-permission transaction, message-sender trigger. Claim status and dispute updates are not transactional/guarded; no state-machine rules. |
+| Usability: simple design, easy first-time posting | Improved | Finder/owner designs are public-first, responsive, with loading/empty/error states. Playwright flows passed for both panels. |
+| Reliability: correct saving, ownership checks, consistent records | Partial | FKs, item-creation transactions, chat-permission transaction, message-sender trigger, ownership checks, and item status transitions (`returned`/`recovered`) are enforced. Claim dispute updates still lack a full state machine. |
 | Availability ≈99.5%/month | Missing | Only a `/health` endpoint. No deployment, monitoring, restart policy or uptime evidence. |
-| Maintainability: clean code and DB, safe future additions | Partial | Modular backend and normalised schema. No automated tests; README status is out of date with actual gaps. |
-| Compatibility: Chrome/Firefox/Edge, desktop/tablet/mobile | Partial | Admin CSS has responsive breakpoints. User frontends absent; no browser test evidence. |
+| Maintainability: clean code and DB, safe future additions | Partial | Modular backend and normalised schema; shared panel JS/CSS. No automated test suite; manual Playwright checks only. |
+| Compatibility: Chrome/Firefox/Edge, desktop/tablet/mobile | Partial | Both panels use responsive CSS breakpoints; verified in Chromium at desktop width. Firefox/Edge and mobile-width browser tests are still pending. |
 | Backup and recovery: daily backup, restorable data | Missing | `backup_enabled` setting exists, but no backup script, scheduler, retention or restore procedure. |
 | AI chatbot: useful answers, explains platform, replies in seconds | Missing | `chatbot_settings`/`chatbot_sessions`/`chatbot_messages` tables only. No AI service, API or UI. |
-| Map: clear locations and accurate place selection | Partial → Improved | Lat/lng columns + constraints exist. An admin Leaflet/OpenStreetMap display was added (no API key). Finder/owner map picker and public map display still missing. |
+| Map: clear locations and accurate place selection | Implemented (display + picker) | Admin Leaflet/OSM map (`GET /admin/map-points`) shows found and lost markers; both post forms use a Leaflet picker. A public map view is not built. |
 
 ---
 
 ## Highest-priority gaps (suggested next order)
 
-1. Build the **Finder** and **Item Owner** frontends (or at minimum the post/claim/location/chat flows).
-2. Add item lifecycle APIs + UI: edit/delete own post, mark `returned`/`recovered`, admin approve/reject/remove.
-3. Add claim listing for finders, proof viewing for finder/admin, and dispute resolution.
+1. ~~Build the Finder and Item Owner frontends + item lifecycle APIs~~ (Phases 0–2 done).
+2. Add claim listing for finders, proof viewing/upload for finder/owner/admin, and dispute resolution.
+3. Build the finder/owner claims pages and chat UI on top of the existing APIs.
 4. Add admin user block/delete and category edit/delete.
 5. Add report/message moderation actions and admin conversation review (only for reports/disputes).
 6. Add platform/chatbot settings APIs + UI and the AI chatbot itself.
-7. Add map picking and public location display for finder/owner pages.
+7. Add location/date filters and a public map view.
 8. Add automated tests, load testing, deployment/monitoring and DB backup/restore scripts.
 9. Harden security: require `JWT_SECRET`, add rate limiting and email verification.
 
@@ -113,5 +113,6 @@ Added:
 - Backend `GET /api/v1/admin/map-points` – all found/lost reports that have coordinates, with reporter, category, date, status and location visibility.
 - Admin `map.html` + `js/map.js` + `css/map.css` – Leaflet map using OpenStreetMap tiles, with blue found markers, orange lost markers, filters, popups and a clickable “Mapped Reports” table.
 - “Map” link added to every admin sidebar.
+- `finder/post-found.html` and `item_owner/post-lost.html` – Leaflet pickers that click-drop a pin or use the browser’s geolocation and write `latitude`/`longitude` into the form; pins persist through edit.
 
 No external map API key or billing account is required. The map needs an internet connection to load Leaflet from the CDN and OpenStreetMap tiles.
