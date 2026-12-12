@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <header id="site-header"></header>
+
+  <main class="page">
+    <div class="container">
+      <div id="detailLoading" class="grid">
+        <div class="skeleton skeleton-card" style="grid-column:1/-1;height:420px"></div>
+      </div>
+
+      <div id="detailError" class="hidden"></div>
+
+      <div id="detailContent" class="hidden">
+        <div class="page-head">
+          <div>
+            <a class="small muted" href="index.html">&larr; Back to found items</a>
+            <h1 id="detailTitle" class="mt-1">Item</h1>
+            <p><span id="detailCategory">—</span> · <span id="detailPosted"></span></p>
+          </div>
+          <div id="detailStatus"></div>
+        </div>
+
+        <div class="detail-grid">
+          <div>
+            <img id="detailPhoto" class="detail-media" alt="">
+            <div class="detail-thumbs" id="detailThumbs"></div>
+          </div>
+
+          <div>
+            <div class="detail-facts">
+              <div>
+                <div class="fact-label">Date found</div>
+                <div class="fact-value" id="detailDate">—</div>
+              </div>
+              <div>
+                <div class="fact-label">Reported by</div>
+                <div class="fact-value" id="detailReporter">A Finder</div>
+              </div>
+            </div>
+
+            <h2 class="card-title">Description</h2>
+            <p class="mt-1" id="detailDescription" style="line-height:1.6"></p>
+
+            <div class="detail-location mt-2">
+              <div class="fact-label">Location</div>
+              <div class="fact-value" id="detailLocation">Hidden — request access</div>
+              <p class="hint mt-1" id="detailLocationNote"></p>
+            </div>
+
+            <div id="detailActions">
+              <div class="action-row">
+                <button type="button" class="btn btn-outline btn-sm" id="requestLocationBtn">Request exact location</button>
+                <button type="button" class="btn btn-primary btn-sm" id="claimBtn">Claim this item</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="reportBtn">Report listing</button>
+              </div>
+
+              <form id="claimForm" class="action-panel hidden" novalidate>
+                <label for="claimStatement" class="small" style="font-weight:600">Why does this item belong to you?</label>
+                <textarea id="claimStatement" maxlength="2000" placeholder="Describe unique details only the owner would know."></textarea>
+                <p class="error-text" id="claimError" role="alert"></p>
+                <button type="submit" class="btn btn-primary btn-sm" id="claimSubmitBtn">Submit claim</button>
+              </form>
+
+              <form id="reportForm" class="action-panel hidden" novalidate>
+                <div class="form-group">
+                  <label for="reportReason">Reason for reporting</label>
+                  <select id="reportReason">
+                    <option value="">Choose a reason</option>
+                    <option value="Spam or duplicate listing">Spam or duplicate listing</option>
+                    <option value="Fake or misleading item">Fake or misleading item</option>
+                    <option value="Inappropriate content">Inappropriate content</option>
+                    <option value="Other">Other</option>
+                  </select>
+                </div>
+                <div class="form-group mt-1">
+                  <label for="reportDetails">Details <span class="muted small">(optional)</span></label>
+                  <textarea id="reportDetails" maxlength="1000" placeholder="Add anything that helps the moderation team."></textarea>
+                </div>
+                <p class="error-text" id="reportError" role="alert"></p>
+                <button type="submit" class="btn btn-danger btn-sm" id="reportSubmitBtn">Send report</button>
+              </form>
+            </div>
+
+            <p class="hint mt-2">
+              For your safety, finder identities are never shown. Use claims and admin-approved requests
+              to verify ownership.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer id="site-footer"></footer>
+
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/layout.js"></script>
+  <script src="js/validate.js"></script>
+  <script src="js/item-detail.js"></script>
+</body>
+</html>
