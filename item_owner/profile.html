@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <header id="site-header"></header>
+
+  <main class="page">
+    <div class="container" style="max-width: 960px;">
+      <div class="page-head">
+        <div>
+          <h1>My profile</h1>
+          <p>Keep your contact details up to date for verified claims and admin-approved chats.</p>
+        </div>
+      </div>
+
+      <div class="profile-grid">
+        <div class="card center">
+          <div class="avatar avatar-lg" id="profileAvatar" style="margin: 0 auto 0.75rem;">
+            <span id="profileAvatarInitials">?</span>
+            <img id="profileAvatarImg" class="hidden" alt="Profile picture">
+          </div>
+          <label for="avatarInput" class="small muted" style="display:block;margin-bottom:0.5rem">Profile picture</label>
+          <input type="file" id="avatarInput" accept="image/jpeg,image/png,image/webp" class="file-input">
+          <button type="button" class="btn btn-outline btn-sm mt-1" id="avatarBtn">Upload picture</button>
+          <p class="hint mt-1">JPG, PNG or WEBP · max 5 MB</p>
+        </div>
+
+        <div>
+          <form id="profileForm" class="card" novalidate>
+            <h2 class="card-title">Account details</h2>
+            <p class="card-sub">Your email is your sign-in ID and cannot be changed here.</p>
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="profileName">Full name</label>
+                <input type="text" id="profileName" autocomplete="name" required>
+              </div>
+              <div class="form-group">
+                <label for="profileEmail">Email</label>
+                <input type="email" id="profileEmail" disabled>
+              </div>
+              <div class="form-group full">
+                <label for="profilePhone">Phone</label>
+                <input type="tel" id="profilePhone" autocomplete="tel" placeholder="+880…">
+              </div>
+            </div>
+            <p class="error-text mt-1" id="profileError" role="alert"></p>
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary" id="profileBtn">Save changes</button>
+            </div>
+          </form>
+
+          <form id="passwordForm" class="card mt-2" novalidate>
+            <h2 class="card-title">Change password</h2>
+            <p class="card-sub">Use at least 6 characters. You will stay signed in on this device.</p>
+            <div class="form-grid">
+              <div class="form-group full">
+                <label for="currentPassword">Current password</label>
+                <input type="password" id="currentPassword" autocomplete="current-password" required>
+              </div>
+              <div class="form-group">
+                <label for="newPassword">New password</label>
+                <input type="password" id="newPassword" autocomplete="new-password" required>
+              </div>
+              <div class="form-group">
+                <label for="confirmPassword">Confirm new password</label>
+                <input type="password" id="confirmPassword" autocomplete="new-password" required>
+              </div>
+            </div>
+            <p class="error-text mt-1" id="passwordError" role="alert"></p>
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary" id="passwordBtn">Update password</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer id="site-footer"></footer>
+
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/layout.js"></script>
+  <script src="js/validate.js"></script>
+  <script src="js/profile.js"></script>
+</body>
+</html>
