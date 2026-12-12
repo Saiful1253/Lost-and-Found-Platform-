@@ -40,7 +40,28 @@ const markAsRead = async (req, res, next) => {
   }
 };
 
+/**
+ * Mark all notifications as read for the logged-in user
+ */
+const markAllAsRead = async (req, res, next) => {
+  try {
+    const userId = req.user.id;
+    const result = await query(
+      'UPDATE notifications SET is_read = TRUE WHERE user_id = $1 AND is_read = FALSE',
+      [userId]
+    );
+
+    return sendSuccess(res, {
+      message: 'All notifications marked as read',
+      data: { updated: result.rowCount }
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   getMyNotifications,
-  markAsRead
+  markAsRead,
+  markAllAsRead
 };
