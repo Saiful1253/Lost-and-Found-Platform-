@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body data-auth-page="signup">
+  <header id="site-header"></header>
+
+  <main class="auth-wrap">
+    <div class="auth-card">
+      <h1>Create a finder account</h1>
+      <p class="sub">Found something? Sign up to publish it and connect with its owner.</p>
+
+      <form id="signupForm" novalidate>
+        <div class="form-group">
+          <label for="signupName">Full name</label>
+          <input type="text" id="signupName" autocomplete="name" placeholder="Your full name" required>
+        </div>
+        <div class="form-group mt-1">
+          <label for="signupEmail">Email</label>
+          <input type="email" id="signupEmail" autocomplete="email" placeholder="you@example.com" required>
+        </div>
+        <div class="form-group mt-1">
+          <label for="signupPhone">Phone <span class="muted small">(optional)</span></label>
+          <input type="tel" id="signupPhone" autocomplete="tel" placeholder="+880…">
+        </div>
+        <div class="form-group mt-1">
+          <label for="signupPassword">Password</label>
+          <input type="password" id="signupPassword" autocomplete="new-password" placeholder="At least 6 characters" required>
+        </div>
+        <div class="form-group mt-1">
+          <label for="signupConfirm">Confirm password</label>
+          <input type="password" id="signupConfirm" autocomplete="new-password" placeholder="Repeat your password" required>
+        </div>
+        <p class="error-text mt-1" id="signupError" role="alert"></p>
+        <button type="submit" class="btn btn-primary btn-block mt-1" id="signupBtn">Create Account</button>
+      </form>
+
+      <p class="auth-foot">Already have an account? <a href="signin.html" id="signinLink">Sign in</a></p>
+      <p class="auth-foot small muted">
+        Looking for a lost item instead? <a href="http://localhost:5502/signup.html">Create an item owner account</a>.
+      </p>
+    </div>
+  </main>
+
+  <footer id="site-footer"></footer>
+
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/layout.js"></script>
+  <script src="js/validate.js"></script>
+  <script src="js/auth-pages.js"></script>
+</body>
+</html>
