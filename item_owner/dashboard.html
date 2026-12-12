@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <header id="site-header"></header>
+
+  <main class="page">
+    <div class="container">
+      <div class="page-head">
+        <div>
+          <h1 id="dashboardWelcome">Welcome back.</h1>
+          <p>Your lost-item activity at a glance.</p>
+        </div>
+        <a class="btn btn-primary" href="post-lost.html">Report a lost item</a>
+      </div>
+
+      <div id="dashboardError" class="error-text"></div>
+
+      <div class="stat-grid">
+        <div class="stat-card">
+          <div class="stat-label">My lost reports</div>
+          <div class="stat-value" id="statItems">–</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Active reports</div>
+          <div class="stat-value" id="statActive">–</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Recovered / closed</div>
+          <div class="stat-value" id="statClosed">–</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">My claims</div>
+          <div class="stat-value" id="statClaims">–</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Pending claims</div>
+          <div class="stat-value" id="statPendingClaims">–</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Unread notifications</div>
+          <div class="stat-value" id="statUnread">–</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="flex-between">
+          <div>
+            <h2 class="card-title">Recent lost reports</h2>
+            <p class="card-sub">Edit, close or remove a report at any time.</p>
+          </div>
+          <a class="btn btn-outline btn-sm" href="lost-reports.html">View all</a>
+        </div>
+        <div id="recentItems">
+          <div class="skeleton" style="height:4rem"></div>
+        </div>
+      </div>
+
+      <div class="card mt-2">
+        <div class="flex-between">
+          <div>
+            <h2 class="card-title">Found something that looks like yours?</h2>
+            <p class="card-sub">Browse public found-item cards, sign in, and submit a claim with details only the owner would know.</p>
+          </div>
+          <a class="btn btn-outline btn-sm" href="index.html">Browse found items</a>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer id="site-footer"></footer>
+
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/layout.js"></script>
+  <script src="js/dashboard.js"></script>
+</body>
+</html>
