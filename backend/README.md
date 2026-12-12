@@ -61,11 +61,15 @@ Once you review this plan, we will implement each phase sequentially:
 ### Phase 3: Core Found & Lost Items (Target: 60% - Completed ✅)
 - **Tables covered**: `found_items`, `lost_reports`, `item_photos`, `location_requests`
 - **Implemented**:
-  - [x] `GET /api/v1/items/found` (Uses `v_public_found_items` with search & category filter)
+  - [x] `GET /api/v1/items/found` (public **summary only**: id, title, category, date, status, primary photo; search + category filter + total)
+  - [x] `GET /api/v1/items/found/:id` (auth: finder / item_owner; description + masked location, `is_own`; no finder identity or coordinates)
+  - [x] `GET /api/v1/items/found/mine` (finder: own posts, claim counts, excludes removed)
+  - [x] `PUT /api/v1/items/found/:id`, `DELETE /api/v1/items/found/:id`, `PATCH /api/v1/items/found/:id/status` (`active|matched → returned`; blocked after a verified claim)
   - [x] `POST /api/v1/items/found` (Finder posts a found item with optional photo upload)
   - [x] `GET /api/v1/items/lost` (Browse lost item reports with search & category filter)
+  - [x] `GET /api/v1/items/lost/mine`, `PUT /api/v1/items/lost/:id`, `DELETE /api/v1/items/lost/:id`, `PATCH /api/v1/items/lost/:id/status` (`active → recovered`)
   - [x] `POST /api/v1/items/lost` (Owner submits lost report with optional photo upload)
-  - [x] `POST /api/v1/items/:id/request-location` (Request exact location reveal)
+  - [x] `POST /api/v1/items/:id/request-location` (Request exact location reveal; duplicate open request → 409)
 
 ### Phase 4: Claims, Proofs & Dispute System (Target: 80% - Completed ✅)
 - **Tables covered**: `claims`, `claim_proofs`, `disputes`, `listing_reports`
@@ -82,7 +86,7 @@ Once you review this plan, we will implement each phase sequentially:
 - **Implemented**:
   - [x] `POST /api/v1/chat/permissions` (Request chat permission)
   - [x] `GET /api/v1/chat/conversations`, `GET /api/v1/chat/conversations/:id/messages`, `POST /api/v1/chat/conversations/:id/messages`
-  - [x] `GET /api/v1/notifications`, `PATCH /api/v1/notifications/:id/read`
+  - [x] `GET /api/v1/notifications`, `PATCH /api/v1/notifications/:id/read`, `PATCH /api/v1/notifications/read-all`
   - [x] `GET /api/v1/admin/pending-cases`, `GET /api/v1/admin/audit-logs`
   - [x] `PATCH /api/v1/admin/chat-permissions/:id`, `PATCH /api/v1/admin/location-requests/:id`
 
@@ -92,6 +96,14 @@ Once you review this plan, we will implement each phase sequentially:
   - [x] `GET /api/v1/admin/map-points` (found + lost reports with coordinates)
   - [x] Admin panel `map.html` with Leaflet + OpenStreetMap markers and filters
   - [x] No external map API key required
+
+### Frontend panels (Phases 0–2, Completed ✅)
+- `finder/` served on **5501**, `item_owner/` on **5502** (mirrors `admin/server.js`).
+- Public-first catalog, auth (sign in / up / forgot / reset), dashboards, profile, notifications.
+- Post found / lost forms with Leaflet + OSM pin picker and photo preview.
+- My posts: edit, delete, mark returned / recovered.
+- Password-reset links route to the correct panel (`panel: 'finder' | 'item_owner'`).
+- `CLIENT_ORIGIN` accepts a comma-separated list: `http://localhost:5500,http://localhost:5501,http://localhost:5502`.
 
 ---
 
