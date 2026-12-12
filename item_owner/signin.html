@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body data-auth-page="signin">
+  <header id="site-header"></header>
+
+  <main class="auth-wrap">
+    <div class="auth-card">
+      <h1>Sign in to LostLink</h1>
+      <p class="sub">See full item details, claim your lost item and track your reports.</p>
+
+      <form id="signinForm" novalidate>
+        <div class="form-group">
+          <label for="signinEmail">Email</label>
+          <input type="email" id="signinEmail" autocomplete="email" placeholder="you@example.com" required>
+        </div>
+        <div class="form-group mt-1">
+          <label for="signinPassword">Password</label>
+          <input type="password" id="signinPassword" autocomplete="current-password" placeholder="Your password" required>
+        </div>
+        <p class="error-text mt-1" id="signinError" role="alert"></p>
+        <button type="submit" class="btn btn-primary btn-block mt-1" id="signinBtn">Sign In</button>
+      </form>
+
+      <p class="auth-foot">
+        <a href="forgot-password.html" id="forgotLink">Forgot password?</a>
+      </p>
+      <p class="auth-foot">
+        New to LostLink? <a href="signup.html" id="signupLink">Create an item owner account</a>
+      </p>
+      <p class="auth-foot small muted">
+        Found an item? <a href="http://localhost:5501/signin.html">Use the Finder panel</a>.
+      </p>
+    </div>
+  </main>
+
+  <footer id="site-footer"></footer>
+
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/layout.js"></script>
+  <script src="js/validate.js"></script>
+  <script src="js/auth-pages.js"></script>
+</body>
+</html>
