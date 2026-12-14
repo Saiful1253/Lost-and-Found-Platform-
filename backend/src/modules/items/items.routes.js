@@ -7,6 +7,7 @@ const upload = require('../../middlewares/upload.middleware');
 // Found items
 router.get('/found', itemsController.getFoundItems);
 router.get('/found/mine', authenticate, authorize('finder'), itemsController.getFoundItemsMine);
+router.get('/found/:id/location', authenticate, itemsController.getFoundItemLocation);
 router.get('/found/:id', authenticate, itemsController.getFoundItemById);
 router.post('/found', authenticate, authorize('finder'), upload.single('photo'), itemsController.createFoundItem);
 router.put('/found/:id', authenticate, authorize('finder'), itemsController.updateFoundItem);
