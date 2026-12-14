@@ -213,3 +213,41 @@ tr:last-child td { border-bottom: none; }
 @media (max-width: 900px) {
   .detail-grid, .profile-grid { grid-template-columns: 1fr; }
 }
+
+/* ---------- Catalog filters ---------- */
+.catalog-filters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.75rem; align-items: end; }
+.catalog-filters .filter-field { display: flex; flex-direction: column; gap: 0.3rem; min-width: 0; }
+.catalog-filters .filter-field label { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
+.catalog-filters input, .catalog-filters select { width: 100%; min-width: 0; flex: none; }
+.catalog-filters .filter-grow { grid-column: span 2; }
+.catalog-filters .filter-actions { grid-column: 1 / -1; display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.catalog-filters .filter-actions .btn { padding: 0.75rem 1.35rem; }
+
+/* ---------- Detail state notes + coordinates ---------- */
+.state-note { display: flex; align-items: flex-start; gap: 0.5rem; flex-wrap: wrap; font-size: 0.82rem; color: var(--muted); margin-top: 0.75rem; line-height: 1.5; }
+.state-note strong { color: var(--text); }
+.state-note .pill { flex-shrink: 0; }
+.coords-line { font-size: 0.8rem; color: var(--muted); margin-top: 0.35rem; }
+.coords-line a { color: var(--primary); font-weight: 600; }
+
+/* ---------- Focus visibility ---------- */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[role="button"]:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+@media (max-width: 900px) {
+  .catalog-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 560px) {
+  .catalog-filters { grid-template-columns: 1fr; }
+  .catalog-filters .filter-grow { grid-column: auto; }
+  .catalog-filters .filter-actions { flex-direction: column; }
+  .catalog-filters .filter-actions .btn { width: 100%; }
+}
