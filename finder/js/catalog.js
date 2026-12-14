@@ -1,4 +1,4 @@
-/* LostLink panel — public found-item catalog (search, category, load more). */
+/* LostLink panel — public found-item catalog (search, category, area, dates, sort, load more). */
 (function (global) {
   'use strict';
 
@@ -8,7 +8,11 @@
   var panel = global.LL_PANEL || {};
 
   var PAGE_SIZE = 12;
-  var state = { search: '', category: '', offset: 0, loading: false, exhausted: false };
+  var SORTS = ['newest', 'oldest', 'date_desc', 'date_asc', 'title'];
+  var state = {
+    search: '', category: '', location: '', date_from: '', date_to: '',
+    sort: 'newest', offset: 0, loading: false, exhausted: false
+  };
 
   var grid = document.getElementById('catalogGrid');
   var countEl = document.getElementById('catalogCount');
@@ -17,6 +21,11 @@
   var filters = document.getElementById('catalogFilters');
   var searchInput = document.getElementById('catalogSearch');
   var categorySelect = document.getElementById('catalogCategory');
+  var locationInput = document.getElementById('catalogLocation');
+  var dateFromInput = document.getElementById('catalogDateFrom');
+  var dateToInput = document.getElementById('catalogDateTo');
+  var sortSelect = document.getElementById('catalogSort');
+  var clearBtn = document.getElementById('catalogClear');
   var postBtn = document.getElementById('catalogPostBtn');
 
   if (!grid) return;
@@ -59,7 +68,7 @@
       : '<span class="lock-hint">&#128274; Sign in for details</span>';
 
     return '<article class="product-card" data-id="' + api.escapeHtml(item.id) + '" role="button" tabindex="0" ' +
-      'aria-label="' + api.escapeHtml(item.title) + '">' +
+      'aria-label="' + api.escapeHtml(item.title) + ' — view details">' +
       '<div class="product-media">' + photo + '</div>' +
       '<div class="product-body">' +
         '<div class="product-meta">' +
@@ -99,11 +108,66 @@
     });
   }
 
+  function hasFilters() {
+    return !!(state.search || state.category || state.location || state.date_from ||
+      state.date_to || (state.sort && state.sort !== 'newest'));
+  }
+
   function updateCount(total) {
     if (!countEl) return;
     if (total === 0) { countEl.textContent = 'No found items match your filters yet.'; return; }
     countEl.textContent = total + (total === 1 ? ' found item' : ' found items') +
-      (state.search || state.category ? ' matching your filters' : ' reported by the community');
+      (hasFilters() ? ' matching your filters' : ' reported by the community');
+  }
+
+  function readFilters() {
+    state.search = searchInput ? searchInput.value.trim() : '';
+    state.category = categorySelect ? categorySelect.value : '';
+    state.location = locationInput ? locationInput.value.trim() : '';
+    state.date_from = dateFromInput ? dateFromInput.value : '';
+    state.date_to = dateToInput ? dateToInput.value : '';
+    state.sort = sortSelect ? sortSelect.value : 'newest';
+    if (SORTS.indexOf(state.sort) === -1) state.sort = 'newest';
+
+    if (state.date_from && state.date_to && state.date_from > state.date_to) {
+      ui.toast('The “from” date must be on or before the “to” date.', true);
+      return false;
+    }
+    return true;
+  }
+
+  function syncUrl() {
+    var params = new URLSearchParams();
+    if (state.search) params.set('search', state.search);
+    if (state.category) params.set('category_id', state.category);
+    if (state.location) params.set('location', state.location);
+    if (state.date_from) params.set('date_from', state.date_from);
+    if (state.date_to) params.set('date_to', state.date_to);
+    if (state.sort && state.sort !== 'newest') params.set('sort', state.sort);
+
+    var query = params.toString();
+    try {
+      history.replaceState(null, '', location.pathname + (query ? '?' + query : ''));
+    } catch (error) {
+      // History can be unavailable in some sandboxed contexts; ignore.
+    }
+  }
+
+  function applyUrlFilters() {
+    var params = new URLSearchParams(location.search);
+    state.search = params.get('search') || '';
+    state.category = params.get('category_id') || '';
+    state.location = params.get('location') || '';
+    state.date_from = params.get('date_from') || '';
+    state.date_to = params.get('date_to') || '';
+    state.sort = params.get('sort') || 'newest';
+    if (SORTS.indexOf(state.sort) === -1) state.sort = 'newest';
+
+    if (searchInput) searchInput.value = state.search;
+    if (locationInput) locationInput.value = state.location;
+    if (dateFromInput) dateFromInput.value = state.date_from;
+    if (dateToInput) dateToInput.value = state.date_to;
+    if (sortSelect) sortSelect.value = state.sort;
   }
 
   async function loadCategories() {
@@ -117,6 +181,17 @@
         option.textContent = category.name;
         categorySelect.appendChild(option);
       });
+
+      if (state.category) {
+        var matched = categories.some(function (category) {
+          return String(category.id) === String(state.category);
+        });
+        if (matched) {
+          categorySelect.value = state.category;
+        } else {
+          state.category = '';
+        }
+      }
     } catch (error) {
       // Categories are optional; the grid still works without them.
       console.warn('Could not load categories:', error.message);
@@ -139,18 +214,23 @@
     params.set('offset', state.offset);
     if (state.search) params.set('search', state.search);
     if (state.category) params.set('category_id', state.category);
+    if (state.location) params.set('location', state.location);
+    if (state.date_from) params.set('date_from', state.date_from);
+    if (state.date_to) params.set('date_to', state.date_to);
+    if (state.sort) params.set('sort', state.sort);
 
     try {
       var res = await api.apiRequest('/items/found?' + params.toString());
       var items = (res && res.data) || [];
 
       if (reset) grid.innerHTML = '';
-      var total = (res && res.meta && (res.meta.total != null ? res.meta.total : res.meta.count)) || items.length;
-      updateCount(total, items.length);
+      var total = (res && res.meta && (res.meta.total != null ? res.meta.total : res.meta.count));
+      if (total == null) total = items.length;
+      updateCount(total);
 
       if (!items.length && reset) {
         grid.innerHTML = ui.emptyState('Nothing found yet',
-          'Try a different search or category, and check back soon.');
+          'Try a different search, area or date range, and check back soon.');
       } else {
         grid.insertAdjacentHTML('beforeend', items.map(cardHtml).join(''));
         bindCards();
@@ -176,19 +256,35 @@
     }
   }
 
+  function refresh() {
+    if (!readFilters()) return;
+    syncUrl();
+    load(true);
+  }
+
   if (filters) {
     filters.addEventListener('submit', function (event) {
       event.preventDefault();
-      state.search = searchInput ? searchInput.value.trim() : '';
-      state.category = categorySelect ? categorySelect.value : '';
-      load(true);
+      refresh();
     });
   }
 
-  if (categorySelect) {
-    categorySelect.addEventListener('change', function () {
-      state.search = searchInput ? searchInput.value.trim() : '';
-      state.category = categorySelect.value;
+  [categorySelect, sortSelect, dateFromInput, dateToInput].forEach(function (el) {
+    if (el) el.addEventListener('change', refresh);
+  });
+
+  if (clearBtn) {
+    clearBtn.addEventListener('click', function () {
+      if (filters) filters.reset();
+      state.search = '';
+      state.category = '';
+      state.location = '';
+      state.date_from = '';
+      state.date_to = '';
+      state.sort = 'newest';
+      if (categorySelect) categorySelect.value = '';
+      if (sortSelect) sortSelect.value = 'newest';
+      syncUrl();
       load(true);
     });
   }
@@ -197,6 +293,7 @@
     moreBtn.addEventListener('click', function () { load(false); });
   }
 
+  applyUrlFilters();
   loadCategories();
   load(true);
 })(window);
