@@ -56,14 +56,19 @@
               <div class="fact-label">Location</div>
               <div class="fact-value" id="detailLocation">Hidden — request access</div>
               <p class="hint mt-1" id="detailLocationNote"></p>
+              <p class="coords-line hidden" id="detailCoords"></p>
             </div>
 
             <div id="detailActions">
               <div class="action-row">
                 <button type="button" class="btn btn-outline btn-sm" id="requestLocationBtn">Request exact location</button>
+                <button type="button" class="btn btn-outline btn-sm hidden" id="chatBtn">Request chat</button>
                 <button type="button" class="btn btn-primary btn-sm" id="claimBtn">Claim this item</button>
                 <button type="button" class="btn btn-ghost btn-sm" id="reportBtn">Report listing</button>
               </div>
+
+              <p class="state-note hidden" id="chatNote" role="status"></p>
+              <p class="state-note hidden" id="claimNote" role="status"></p>
 
               <form id="claimForm" class="action-panel hidden" novalidate>
                 <label for="claimStatement" class="small" style="font-weight:600">Why does this item belong to you?</label>
