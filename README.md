@@ -1,6 +1,6 @@
 # LostLink — Finder & Item Owner Panel Plan (v2)
 
-**Status:** Phases 0–2 implemented (public catalog, auth, posting, my posts, map picker). Phases 3–7 are still planned.
+**Status:** Phases 0–3 implemented (public catalog, auth, posting, my posts, map picker, gated detail + claim + chat request + filters). Phases 4–7 are still planned.
 **Scope:** the two user-facing panels: `finder/` and `item_owner/`.
 **Out of scope:** admin panel, admin Leaflet map (already done), AI chatbot (later phase).
 
@@ -44,17 +44,18 @@
 
 ## 2. Current state (verified)
 
-### Implemented today (Phases 0–2)
+### Implemented today (Phases 0–3)
 
 | Area | Delivered |
 |---|---|
 | Panels | `finder/` (port 5501) and `item_owner/` (port 5502) with shared JS/CSS; public grid, auth pages, dashboard, profile, notifications |
-| Backend reads | `GET /items/found` now returns **summary only**; gated `GET /items/found/:id`; `GET /items/found/mine`; `GET /items/lost/mine` |
+| Backend reads | `GET /items/found` returns **summary only** with search, category, area, date range and sort; gated `GET /items/found/:id`; approved-pin `GET /items/found/:id/location`; `GET /items/found/mine`; `GET /items/lost/mine` |
 | Backend writes | `PUT` / `DELETE` / `PATCH …/status` for found items and lost reports; `PATCH /notifications/read-all` |
+| Owner actions | Claim submit + live status, location request state, listing report, chat request (finder derived server-side) + admin approval state |
 | Auth | Forgot-password accepts `panel: finder \| item_owner` and builds reset links to the matching panel |
-| Map | Leaflet + OSM picker on post forms; admin map shows found + lost markers via `GET /admin/map-points` |
+| Map | Leaflet + OSM picker on post forms; approved pins link to OpenStreetMap from item detail; admin map shows found + lost markers via `GET /admin/map-points` |
 | CORS/env | `CLIENT_ORIGIN` accepts a comma-separated list (5500/5501/5502) |
-| Verification | API lifecycle + Playwright UI flows passed: guest browse → gate → signup → detail → post with pin → edit/status/delete → claim request → location request |
+| Verification | 45 API assertions + Playwright UI flows passed: guest browse → filters → gate → sign-in → gated detail → claim → chat request → location request → admin pending queue → report |
 
 ### Backend endpoints that already exist
 
@@ -63,21 +64,22 @@
 | Auth | `POST /auth/register`, `/auth/login`, `/auth/forgot-password`, `/auth/reset-password`, `GET /auth/me` |
 | Profile | `GET /users/profile`, `PUT /users/profile`, `PUT /users/change-password`, `POST /users/avatar` |
 | Categories | `GET /categories` |
-| Found items | `GET /items/found` (public, search + category), `POST /items/found` (auth, photo, lat/lng) |
+| Found items | `GET /items/found` (public, search + category + `location` + `date_from`/`date_to` + `sort`), `POST /items/found` (auth, photo, lat/lng) |
+| Gated detail | `GET /items/found/:id` (finder/item_owner; describes + masked area, claim/chat/location state), `GET /items/found/:id/location` (own item or admin-approved pin) |
 | Lost reports | `GET /items/lost`, `POST /items/lost` (auth, photo, lat/lng) |
 | Location request | `POST /items/:id/request-location` |
 | Claims | `POST /claims`, `GET /claims/my`, `POST /claims/:id/proofs`, `PATCH /claims/:id/status`, `POST /claims/:id/dispute` |
-| Chat | `POST /chat/permissions`, `GET /chat/conversations`, `GET /chat/conversations/:id/messages`, `POST /chat/conversations/:id/messages` |
+| Chat | `POST /chat/permissions` (owner; finder id derived from the item), `GET /chat/permissions/my`, `GET /chat/permissions/state/:foundItemId`, `GET /chat/conversations`, `GET /chat/conversations/:id/messages`, `POST /chat/conversations/:id/messages` |
 | Reports | `POST /reports` |
 | Notifications | `GET /notifications`, `PATCH /notifications/:id/read` |
 
 ### What is still missing (next phases)
 
-- Finder-side claims inbox (`claims.html`) and endpoint to read claim proofs.
-- Chat permission request + conversation UI (`chat.html`).
-- Date/location filters and sort on the public catalog.
+- Finder-side claims inbox (`claims.html`), endpoint to read claim proofs, verify/reject actions.
+- Chat conversation UI (`chat.html`); permission request + admin approval state are done.
 - Owner `claims.html` (my claims + status + review note + extra proof upload).
 - Dashboards: chat counters; claim review actions for finders.
+- Public map view and admin moderation actions for reports/disputes (later phases).
 
 ---
 
@@ -269,10 +271,12 @@ Verify before coding: `disputes` resolution columns; whether `listing_reports` n
 - Leaflet picker → lat/lng; photo preview + validation.
 - **Done when:** a post created with a map pin appears in My Posts, can be edited, marked returned/recovered, and shows on the admin map.
 
-### Phase 3 — Owner browse + item detail (gated) + claim (2 days) — 🟡 Mostly done
-- Backend: date/location filters not done; gated detail + claim list-my already done.
-- Owner: `item-detail.html` with sign-in gate, claim form, location request, report done; chat request still pending.
-- **Done when:** guest is forced to sign in for details; owner can claim; admin sees it in the pending queue.
+### Phase 3 — Owner browse + item detail (gated) + claim (2 days) — ✅ Done
+- Backend: `GET /items/found` supports `location`, `date_from`, `date_to` and an allow-listed `sort`; summary-only output is unchanged.
+- Backend: gated detail now returns the caller's claim, chat-permission and location-request state; `GET /items/found/:id/location` reveals coordinates only for the finder's own item or after admin approval.
+- Backend: `POST /chat/permissions` derives the finder from the item (owners cannot spoof ids); `GET /chat/permissions/state/:foundItemId` and `/chat/permissions/my` added.
+- Owner/finder UI: public filter bar (search, category, area, date range, sort, clear, URL-synced), claim form with pending/verified/rejected state, chat request with pending/approved/declined note, location request state, report listing, approved exact-pin link.
+- **Done when:** guest is forced to sign in for details; owner can claim; admin sees claim, chat, location and report items in the pending queue. ✅ Verified.
 
 ### Phase 4 — Finder claims inbox + proofs (1.5 days)
 - Backend: `claims/received`, claim detail, proof list.
@@ -298,7 +302,7 @@ Verify before coding: `disputes` resolution columns; whether `listing_reports` n
 
 **Guest**
 1. Open finder `index.html` and owner `index.html` without a token → product grid visible, Sign In / Sign Up visible, no error.
-2. Guest searches and filters by category → results update.
+2. Guest searches and filters by category, area, date range and sort → results update; filters survive refresh via the URL.
 3. Guest clicks a card → redirected to sign-in with `next`; after login lands on the item detail.
 4. Guest opens `GET /items/found/:id` directly without a token → `401`.
 
@@ -309,11 +313,11 @@ Verify before coding: `disputes` resolution columns; whether `listing_reports` n
 **Core flow**
 7. F posts a found item with photo + map pin.
 8. O browses as guest (card visible), signs in, opens detail → sees description and area, **not** finder identity or coordinates.
-9. O submits a claim with proof.
-10. F sees the claim, opens the proof, verifies it.
-11. O sees status `verified` and a notification.
-12. O requests location → admin approves → O sees the place.
-13. O requests chat → admin approves → both exchange messages.
+9. O submits a claim (proof upload lands in Phase 4).
+10. F sees the claim, opens the proof, verifies it. *(Phase 4)*
+11. O sees status `verified` and a notification. *(Phase 4)*
+12. O requests location → admin approves → O sees the place and approved pin. ✅
+13. O requests chat → admin approves → both exchange messages. *(request/approval ✅; messaging UI Phase 5)*
 14. F marks the item `returned` → it leaves the public grid.
 15. O marks their lost report `recovered`.
 16. Admin map shows the item marker; admin overview counts update.
