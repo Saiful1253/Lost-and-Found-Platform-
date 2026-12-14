@@ -17,10 +17,19 @@
   var errorEl = document.getElementById('detailError');
   var item = null;
 
+  function escape(value) { return api.escapeHtml(value); }
+
   function statusPill(status) {
     var map = { active: 'pill-ok', matched: 'pill-warn', returned: 'pill-soft', recovered: 'pill-soft' };
     return '<span class="pill ' + (map[status] || '') + '">' +
-      api.escapeHtml(String(status || 'active').replace(/_/g, ' ')) + '</span>';
+      escape(String(status || 'active').replace(/_/g, ' ')) + '</span>';
+  }
+
+  function setNote(noteEl, pillClass, pillLabel, message) {
+    if (!noteEl) return;
+    noteEl.innerHTML = '<span class="pill ' + pillClass + '">' + escape(pillLabel) + '</span>' +
+      '<span>' + message + '</span>';
+    noteEl.classList.remove('hidden');
   }
 
   function showError(message) {
@@ -49,13 +58,118 @@
 
     if (thumbs) {
       thumbs.innerHTML = list.map(function (url) {
-        return '<button type="button" class="thumb-btn" data-url="' + api.escapeHtml(api.mediaUrl(url)) + '">' +
-          '<img src="' + api.escapeHtml(api.mediaUrl(url)) + '" alt=""></button>';
+        return '<button type="button" class="thumb-btn" data-url="' + escape(api.mediaUrl(url)) + '">' +
+          '<img src="' + escape(api.mediaUrl(url)) + '" alt=""></button>';
       }).join('');
       thumbs.addEventListener('click', function (event) {
         var button = event.target.closest('.thumb-btn');
         if (button) main.src = button.getAttribute('data-url');
       });
+    }
+  }
+
+  function renderLocation() {
+    var locationEl = document.getElementById('detailLocation');
+    var locationNote = document.getElementById('detailLocationNote');
+    if (!locationEl) return;
+
+    if (item.is_location_public && item.location_text) {
+      locationEl.textContent = item.location_text;
+      if (locationNote) locationNote.textContent = 'Exact location was approved for sharing by an admin.';
+    } else if (item.location_text) {
+      locationEl.textContent = item.location_text;
+      if (locationNote) locationNote.textContent = 'Only you can see this saved area until an admin approves a location request.';
+    } else {
+      locationEl.textContent = 'Hidden — request access';
+      if (locationNote) {
+        locationNote.textContent = 'Exact area and coordinates stay hidden until an admin approves a location request.';
+      }
+    }
+  }
+
+  async function renderCoordinates() {
+    var coordsEl = document.getElementById('detailCoords');
+    if (!coordsEl || (!item.is_own && !item.is_location_public)) return;
+
+    try {
+      var res = await api.apiRequest('/items/found/' + encodeURIComponent(id) + '/location');
+      var loc = (res && res.data) || {};
+      var lat = Number(loc.latitude);
+      var lng = Number(loc.longitude);
+      if (!isFinite(lat) || !isFinite(lng)) return;
+
+      var osm = 'https://www.openstreetmap.org/?mlat=' + lat + '&mlon=' + lng +
+        '#map=17/' + lat + '/' + lng;
+      coordsEl.innerHTML = 'Exact pin: <strong>' + lat.toFixed(5) + ', ' + lng.toFixed(5) + '</strong> · ' +
+        '<a href="' + escape(osm) + '" target="_blank" rel="noopener">Open in OpenStreetMap</a>';
+      coordsEl.classList.remove('hidden');
+    } catch (error) {
+      // Coordinates are optional; keep the line hidden when unavailable.
+      coordsEl.classList.add('hidden');
+    }
+  }
+
+  function renderLocationRequest() {
+    var requestBtn = document.getElementById('requestLocationBtn');
+    if (!requestBtn) return;
+
+    var requestState = item.location_request_status;
+    if (item.is_own || item.is_location_public || requestState === 'approved') {
+      requestBtn.classList.add('hidden');
+    } else if (requestState === 'pending') {
+      requestBtn.disabled = true;
+      requestBtn.textContent = 'Location request pending';
+    } else if (requestState === 'rejected') {
+      requestBtn.disabled = true;
+      requestBtn.textContent = 'Location request declined';
+    }
+  }
+
+  function renderClaimState(claimState, isFresh) {
+    var claimBtn = document.getElementById('claimBtn');
+    var claimForm = document.getElementById('claimForm');
+    var claimNote = document.getElementById('claimNote');
+
+    if (item.is_own || claimState) {
+      if (claimBtn) claimBtn.classList.add('hidden');
+      if (claimForm) claimForm.classList.add('hidden');
+    }
+
+    if (!claimState) return;
+
+    var messages = {
+      pending: ['pill-warn', 'pending review', 'Your claim is waiting for the finder or an admin to review it.'],
+      verified: ['pill-ok', 'verified', 'Your claim was verified. Coordinate the handover through notifications.'],
+      rejected: ['pill-warn', 'rejected', 'Your claim was rejected. Open a dispute if you believe this is wrong.'],
+      disputed: ['pill-warn', 'under dispute', 'Your claim is under dispute review by an admin.']
+    };
+    var detail = messages[claimState];
+    if (!detail) return;
+
+    var title = isFresh ? '<strong>Claim submitted.</strong> ' : '';
+    setNote(claimNote, detail[0], detail[1], title + detail[2]);
+  }
+
+  function renderChatState(chatState) {
+    var chatBtn = document.getElementById('chatBtn');
+    var chatNote = document.getElementById('chatNote');
+
+    if (chatBtn) {
+      if (chatState === 'pending' || chatState === 'approved' || chatState === 'rejected') {
+        chatBtn.classList.add('hidden');
+      }
+    }
+    if (!chatNote || !chatState) return;
+
+    if (chatState === 'pending') {
+      setNote(chatNote, 'pill-warn', 'chat pending',
+        'An admin is reviewing your chat request. You’ll get a notification when it is decided.');
+    } else if (chatState === 'approved') {
+      setNote(chatNote, 'pill-ok', 'chat approved',
+        'An admin approved this chat. Follow updates on your <a href="notifications.html">notifications page</a>.');
+    } else if (chatState === 'rejected') {
+      setNote(chatNote, 'pill-warn', 'chat declined',
+        'An admin declined the chat request for this item.');
     }
   }
 
@@ -71,30 +185,35 @@
       ? 'You reported this item'
       : 'Reported by a Finder';
 
-    var locationEl = document.getElementById('detailLocation');
-    var locationNote = document.getElementById('detailLocationNote');
-    if (item.is_location_public && item.location_text) {
-      locationEl.textContent = item.location_text;
-      if (locationNote) locationNote.textContent = 'Exact location was approved for sharing by an admin.';
-    } else {
-      locationEl.textContent = item.location_text || 'Hidden — request access';
-      if (locationNote) {
-        locationNote.textContent = 'Exact area and coordinates stay hidden until an admin approves a location request.';
-      }
+    renderLocation();
+    renderPhotos(item.photos, item.primary_photo_url);
+    renderLocationRequest();
+    renderClaimState(item.my_claim_status, false);
+
+    var isOwner = session.user && session.user.role === 'item_owner';
+
+    // Claims, chat and location requests belong to item owners; reporting your
+    // own listing is also pointless. Hide the controls instead of letting the
+    // request fail server-side.
+    if (!isOwner || item.is_own) {
+      ['requestLocationBtn', 'chatBtn', 'claimBtn', 'reportBtn'].forEach(function (controlId) {
+        var el = document.getElementById(controlId);
+        if (el) el.classList.add('hidden');
+      });
     }
 
-    renderPhotos(item.photos, item.primary_photo_url);
+    if (isOwner && !item.is_own) {
+      var chatBtn = document.getElementById('chatBtn');
+      if (chatBtn) chatBtn.classList.remove('hidden');
+      renderChatState(item.chat_permission_status);
+    }
 
-    var requestBtn = document.getElementById('requestLocationBtn');
-    if (requestBtn && (item.is_own || item.is_location_public)) requestBtn.classList.add('hidden');
-
-    var claimBtn = document.getElementById('claimBtn');
-    if (claimBtn && item.is_own) claimBtn.classList.add('hidden');
+    renderCoordinates();
 
     if (item.status !== 'active') {
       var actions = document.getElementById('detailActions');
       if (actions) {
-        actions.innerHTML = '<p class="muted small">This listing is ' + api.escapeHtml(item.status) +
+        actions.innerHTML = '<p class="muted small">This listing is ' + escape(item.status) +
           ', so new claims and requests are closed.</p>';
       }
     }
@@ -128,9 +247,34 @@
           body: { reason: reason }
         });
         ui.toast(res.message || 'Location request submitted.');
-        requestBtn.classList.add('hidden');
+        requestBtn.disabled = true;
+        requestBtn.textContent = 'Location request pending';
       } catch (error) {
         ui.toast(error.message, true);
+        restore();
+      }
+    });
+  }
+
+  /* -------- Request chat (item owners only) -------- */
+  var chatBtn = document.getElementById('chatBtn');
+  if (chatBtn) {
+    chatBtn.addEventListener('click', async function () {
+      var restore = ui.setBusy(chatBtn, 'Requesting…');
+      try {
+        var res = await api.apiRequest('/chat/permissions', {
+          method: 'POST',
+          body: { found_item_id: Number(id) }
+        });
+        ui.toast(res.message || 'Chat request submitted for admin approval.');
+        renderChatState('pending');
+      } catch (error) {
+        if (/already requested/i.test(error.message)) {
+          renderChatState('pending');
+        } else {
+          ui.toast(error.message, true);
+        }
+      } finally {
         restore();
       }
     });
@@ -162,8 +306,13 @@
         ui.toast(res.message || 'Claim submitted.');
         claimForm.reset();
         claimForm.classList.add('hidden');
+        renderClaimState('pending', true);
       } catch (error) {
-        validate.showError('claimError', error.message);
+        if (/already submitted/i.test(error.message)) {
+          renderClaimState('pending', true);
+        } else {
+          validate.showError('claimError', error.message);
+        }
       } finally {
         restore();
       }
@@ -191,6 +340,8 @@
         ui.toast(res.message || 'Report submitted.');
         reportForm.reset();
         reportForm.classList.add('hidden');
+        reportBtn.disabled = true;
+        reportBtn.textContent = 'Report received';
       } catch (error) {
         validate.showError('reportError', error.message);
       } finally {
