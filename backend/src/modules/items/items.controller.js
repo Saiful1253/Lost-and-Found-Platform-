@@ -3,11 +3,51 @@ const { sendSuccess } = require('../../utils/response');
 const { AppError } = require('../../middlewares/error.middleware');
 
 /**
+ * Public catalog sort options. Keys are the only values accepted from the
+ * client; anything else falls back to newest-first.
+ */
+const FOUND_ITEM_SORTS = {
+  newest: 'fi.created_at DESC',
+  oldest: 'fi.created_at ASC',
+  date_desc: 'fi.date_found DESC, fi.created_at DESC',
+  date_asc: 'fi.date_found ASC, fi.created_at ASC',
+  title: 'fi.title ASC'
+};
+
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+
+const isValidDateOnly = (value) => {
+  if (!DATE_ONLY.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+};
+
+/**
  * Get public found items (summary only; no description/location leak).
+ * Supports search, category, area text, date range and sort.
  */
 const getFoundItems = async (req, res, next) => {
   try {
-    const { search, category_id, limit = 20, offset = 0 } = req.query;
+    const {
+      search, category_id, location, date_from, date_to,
+      sort = 'newest', limit = 20, offset = 0
+    } = req.query;
+
+    if (date_from && !isValidDateOnly(date_from)) {
+      return next(new AppError('date_from must be a valid date (YYYY-MM-DD)', 400));
+    }
+    if (date_to && !isValidDateOnly(date_to)) {
+      return next(new AppError('date_to must be a valid date (YYYY-MM-DD)', 400));
+    }
+    if (date_from && date_to && date_from > date_to) {
+      return next(new AppError('date_from cannot be after date_to', 400));
+    }
+
+    const safeLimit = Math.min(Math.max(Number.parseInt(limit, 10) || 20, 1), 50);
+    const safeOffset = Math.max(Number.parseInt(offset, 10) || 0, 0);
+    const appliedSort = FOUND_ITEM_SORTS[sort] ? sort : 'newest';
+    const orderBy = FOUND_ITEM_SORTS[appliedSort];
+
     let sql = `
       SELECT
         fi.id, fi.category_id, c.name AS category_name,
@@ -30,16 +70,35 @@ const getFoundItems = async (req, res, next) => {
       sql += ` AND fi.title ILIKE $${params.length}`;
     }
 
-    params.push(parseInt(limit, 10));
-    sql += ` ORDER BY fi.created_at DESC LIMIT $${params.length}`;
+    if (location) {
+      // Match the stored area text without ever returning it in the summary.
+      params.push(`%${location}%`);
+      sql += ` AND COALESCE(fi.location_text, '') ILIKE $${params.length}`;
+    }
 
-    params.push(parseInt(offset, 10));
+    if (date_from) {
+      params.push(date_from);
+      sql += ` AND fi.date_found >= $${params.length}`;
+    }
+
+    if (date_to) {
+      params.push(date_to);
+      sql += ` AND fi.date_found <= $${params.length}`;
+    }
+
+    params.push(safeLimit);
+    sql += ` ORDER BY ${orderBy} LIMIT $${params.length}`;
+
+    params.push(safeOffset);
     sql += ` OFFSET $${params.length}`;
 
     const result = await query(sql, params);
     const total = result.rowCount ? Number(result.rows[0].total_count) : 0;
     const rows = result.rows.map(({ total_count, ...row }) => row);
-    return sendSuccess(res, { data: rows, meta: { count: rows.length, total } });
+    return sendSuccess(res, {
+      data: rows,
+      meta: { count: rows.length, total, limit: safeLimit, offset: safeOffset, sort: appliedSort }
+    });
   } catch (error) {
     next(error);
   }
@@ -252,6 +311,15 @@ const getFoundItemById = async (req, res, next) => {
          fi.is_location_public, fi.created_at,
          (fi.finder_id = $2) AS is_own,
          CASE WHEN fi.is_location_public OR fi.finder_id = $2 THEN fi.location_text END AS location_text,
+         (SELECT lr.status::text FROM location_requests lr
+           WHERE lr.found_item_id = fi.id AND lr.requester_id = $2
+           ORDER BY lr.created_at DESC LIMIT 1) AS location_request_status,
+         (SELECT c.status::text FROM claims c
+           WHERE c.found_item_id = fi.id AND c.claimant_id = $2
+           ORDER BY c.created_at DESC LIMIT 1) AS my_claim_status,
+         (SELECT cp.status::text FROM chat_permissions cp
+           WHERE cp.found_item_id = fi.id AND cp.owner_id = $2
+           ORDER BY cp.created_at DESC LIMIT 1) AS chat_permission_status,
          (SELECT COALESCE(json_agg(
                    json_build_object('id', p.id, 'photo_url', p.photo_url, 'is_primary', p.is_primary)
                    ORDER BY p.is_primary DESC, p.id
@@ -275,6 +343,51 @@ const getFoundItemById = async (req, res, next) => {
     item.primary_photo_url = primary ? primary.photo_url : null;
 
     return sendSuccess(res, { data: item });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Reveal exact coordinates only to the finder who posted the item or after an
+ * admin approved the item location (is_location_public).
+ */
+const getFoundItemLocation = async (req, res, next) => {
+  try {
+    const id = parseId(req.params.id);
+    if (!id) {
+      return next(new AppError('Invalid item id', 400));
+    }
+
+    const result = await query(
+      `SELECT fi.id, fi.latitude::float8 AS latitude, fi.longitude::float8 AS longitude,
+              fi.is_location_public, (fi.finder_id = $2) AS is_own
+       FROM found_items fi
+       WHERE fi.id = $1 AND fi.status <> 'removed'
+         AND (fi.status IN ('active', 'matched') OR fi.finder_id = $2)`,
+      [id, req.user.id]
+    );
+
+    if (result.rowCount === 0) {
+      return next(new AppError('Found item not found', 404));
+    }
+
+    const item = result.rows[0];
+    if (!item.is_own && !item.is_location_public) {
+      return next(new AppError('Exact location is hidden until an admin approves a location request', 403));
+    }
+    if (item.latitude === null || item.longitude === null) {
+      return next(new AppError('This listing has no saved map pin', 404));
+    }
+
+    return sendSuccess(res, {
+      data: {
+        latitude: item.latitude,
+        longitude: item.longitude,
+        is_location_public: item.is_location_public,
+        is_own: item.is_own
+      }
+    });
   } catch (error) {
     next(error);
   }
@@ -607,6 +720,7 @@ const updateLostReportStatus = async (req, res, next) => {
 module.exports = {
   getFoundItems,
   getFoundItemById,
+  getFoundItemLocation,
   getFoundItemsMine,
   createFoundItem,
   updateFoundItem,
