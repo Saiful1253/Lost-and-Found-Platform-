@@ -1,6 +1,6 @@
 # LostLink – Requirements Audit
 
-Audit date: 2026-12-11
+Audit date: 2026-12-14
 Scope: `backend/`, `admin/`, `finder/`, `item_owner/`, `database/`
 
 Legend: **Implemented** = code exists and covers the requirement · **Partial** = some parts exist but key pieces are missing · **Missing** = no working implementation.
@@ -10,7 +10,7 @@ Legend: **Implemented** = code exists and covers the requirement · **Partial** 
 - **Database design: strong.** The schema covers users, categories, found items, lost reports, photos, location requests, claims, proofs, disputes, listing/message reports, chat permissions, conversations, messages, notifications, audit logs, platform settings and chatbot tables.
 - **Backend API: broad but incomplete.** Auth, items, claims, chat, notifications and many admin reads exist. Several approval/moderation, edit/delete, chatbot and settings endpoints do not.
 - **Admin panel: usable for monitoring and some moderation.** It can list data and approve/reject location and chat requests and claims. It cannot block users, edit/delete categories, action reports/disputes, or view proofs/messages.
-- **Finder and Item Owner frontends: built through Phase 2.** `finder/` (5501) and `item_owner/` (5502) now have a public-first catalog, auth pages, dashboards, profiles, notifications, post forms with a Leaflet map picker, and my-posts management. Claims inbox and chat pages are still pending.
+- **Finder and Item Owner frontends: built through Phase 3.** `finder/` (5501) and `item_owner/` (5502) now have a public-first catalog with area/date/sort filters, auth pages, dashboards, profiles, notifications, post forms with a Leaflet map picker, my-posts management, and a gated detail page with claim, chat request, location request and report actions. Claims inbox and chat conversation pages are still pending.
 - **Map:** Leaflet/OpenStreetMap is now used in the admin map and in both post forms (no API key). Exact coordinates still stay off the public/owner pages until an admin approves a location request.
 
 ---
@@ -43,7 +43,7 @@ Legend: **Implemented** = code exists and covers the requirement · **Partial** 
 | Choose the found place on a map | Implemented | `post-found.html` Leaflet/OpenStreetMap picker writes `latitude`/`longitude`; “Use my location” supported. |
 | Edit or delete own posts | Implemented | `PUT/DELETE /items/found/:id` + `found-items.html` actions (blocked after a verified claim). |
 | See claims on their items and check proof | Missing | No endpoint that lists claims for the finder’s own items; no endpoint to read claim proofs; no claims inbox page. |
-| Chat privately after admin permission | Partial | Permission + conversation + message APIs exist, approval gate enforced. Chat UI not built yet. |
+| Chat privately after admin permission | Partial | Permission + conversation + message APIs exist, approval gate enforced, and owners can request chat from item detail. Chat conversation UI is not built yet. |
 | Get notifications about messages and claim updates | Implemented | DB triggers create notifications; `GET /notifications`, mark-read, read-all + `notifications.html`. |
 | Check status of posts | Implemented | Status pills on `found-items.html` and the item detail page. |
 | Mark item as returned | Implemented | `PATCH /items/found/:id/status` (`active|matched → returned`) + “Mark returned” action. |
@@ -59,12 +59,12 @@ Legend: **Implemented** = code exists and covers the requirement · **Partial** 
 | Create account, log in, edit profile | Implemented | Auth + profile API and the owner UI (`signin`, `signup`, `forgot/reset`, `profile`) are wired together. |
 | Post lost item with photos, name, category, description, date, place | Implemented (one photo) | `POST /items/lost` + `post-lost.html` with photo preview and map pin. |
 | Choose the lost place on a map | Implemented | `post-lost.html` Leaflet/OpenStreetMap picker writes `latitude`/`longitude`; “Use my location” supported. |
-| Search found items by name, category, location and date | Partial | Public catalog supports text + category. Location/date filters are not built yet. |
+| Search found items by name, category, location and date | Implemented | Public catalog supports text, category, area (`location`), `date_from`/`date_to` and allow-listed sort in both panels; filters sync to the URL. |
 | Open a found item and see details | Implemented | Gated `GET /items/found/:id` + `item-detail.html`; guests are redirected to sign in/up. |
-| Send a claim with proof | Partial | `POST /claims` + claim form on `item-detail.html`; proof upload UI is still pending. |
-| Chat privately after admin permission | Partial | Same chat APIs as finder; no owner chat UI yet. |
+| Send a claim with proof | Partial | `POST /claims` + claim form on `item-detail.html`, with pending/verified/rejected state shown after submit. Proof upload UI is still pending (Phase 4). |
+| Chat privately after admin permission | Partial | Owner can request chat from `item-detail.html`; the finder id is derived server-side, admin approval creates the conversation and the detail page shows pending/approved/declined state. Conversation UI is still pending (Phase 5). |
 | Get notifications about messages and claim updates | Implemented | `notifications.html` with mark-read and read-all. |
-| Track lost reports and claim status | Partial | `lost-reports.html` + owner dashboard claim counts work; a dedicated claims list page is still pending. |
+| Track lost reports and claim status | Partial | `lost-reports.html` + owner dashboard claim counts work, and item detail shows the caller's claim state; a dedicated claims list page is still pending. |
 | Edit or delete own lost reports | Implemented | `PUT/DELETE /items/lost/:id` + `lost-reports.html` actions. |
 | Report fake or suspicious listings | Implemented | “Report listing” form on `item-detail.html` → `POST /reports`. |
 | Mark item as recovered | Implemented | `PATCH /items/lost/:id/status` + “Mark recovered” action. |
@@ -100,7 +100,7 @@ Legend: **Implemented** = code exists and covers the requirement · **Partial** 
 4. Add admin user block/delete and category edit/delete.
 5. Add report/message moderation actions and admin conversation review (only for reports/disputes).
 6. Add platform/chatbot settings APIs + UI and the AI chatbot itself.
-7. Add location/date filters and a public map view.
+7. Add a public map view (catalog location/date filters are now done).
 8. Add automated tests, load testing, deployment/monitoring and DB backup/restore scripts.
 9. Harden security: require `JWT_SECRET`, add rate limiting and email verification.
 
@@ -116,3 +116,17 @@ Added:
 - `finder/post-found.html` and `item_owner/post-lost.html` – Leaflet pickers that click-drop a pin or use the browser’s geolocation and write `latitude`/`longitude` into the form; pins persist through edit.
 
 No external map API key or billing account is required. The map needs an internet connection to load Leaflet from the CDN and OpenStreetMap tiles.
+
+---
+
+## Phase 3 additions (owner browse + gated detail + claim)
+
+Added:
+
+- `GET /items/found` now accepts `location`, `date_from`, `date_to` and `sort` (`newest`, `oldest`, `date_desc`, `date_asc`, `title`). Limit is clamped to 1–50, invalid dates return `400`, and the response stays summary-only.
+- `GET /items/found/:id` now includes the caller’s `location_request_status`, `my_claim_status` and `chat_permission_status` without exposing finder identity or coordinates.
+- `GET /items/found/:id/location` reveals coordinates only to the finder who posted the item or after an admin approves a location request (`is_location_public` trigger).
+- `POST /chat/permissions` is now owner-only and derives `finder_id` from `found_item_id`; `GET /chat/permissions/state/:foundItemId` and `GET /chat/permissions/my` expose the approval state. Finder-supplied ids can no longer be spoofed.
+- Both panel catalogs: search + category + area + date range + sort + clear controls, URL-synced filters, skeleton/empty/error/retry states, and focus-visible styling.
+- Both item-detail pages: claim pending/verified/rejected/disputed notes, chat pending/approved/declined notes, location request state, disabled states after submission, approved-pin OpenStreetMap link, and responsive action rows.
+- Verified: 45 API assertions (filters, privacy, claim, chat, location approval, coordinates, report, admin pending queue) and Playwright UI flows across finder/owner panels with zero console errors.
