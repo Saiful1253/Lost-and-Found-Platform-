@@ -3,37 +3,103 @@ const { sendSuccess } = require('../../utils/response');
 const { AppError } = require('../../middlewares/error.middleware');
 
 /**
- * Request chat permission between finder and owner
+ * Request chat permission between the finder of an item and the requesting
+ * item owner. The finder id is derived server-side so it can never be spoofed
+ * or learned from the client.
  */
 const requestChatPermission = async (req, res, next) => {
   try {
-    const requested_by = req.user.id;
-    const { finder_id, owner_id, found_item_id } = req.body;
+    const owner_id = req.user.id;
+    const found_item_id = Number.parseInt(req.body.found_item_id, 10);
 
-    if (!finder_id || !owner_id) {
-      return next(new AppError('finder_id and owner_id are required', 400));
+    if (!found_item_id) {
+      return next(new AppError('found_item_id is required', 400));
     }
-    if (finder_id === owner_id) {
-      return next(new AppError('Cannot request chat with yourself', 400));
+
+    const itemRes = await query(
+      'SELECT id, finder_id, status FROM found_items WHERE id = $1',
+      [found_item_id]
+    );
+    if (itemRes.rowCount === 0) {
+      return next(new AppError('Found item not found', 404));
+    }
+
+    const item = itemRes.rows[0];
+    if (!['active', 'matched'].includes(item.status)) {
+      return next(new AppError('This listing is no longer active', 400));
+    }
+    if (item.finder_id === owner_id) {
+      return next(new AppError('You cannot request chat on your own listing', 400));
     }
 
     const result = await query(
       `INSERT INTO chat_permissions (finder_id, owner_id, found_item_id, requested_by)
-       VALUES ($1, $2, $3, $4)
+       VALUES ($1, $2, $3, $2)
        ON CONFLICT (finder_id, owner_id, found_item_id) DO NOTHING
        RETURNING *`,
-      [finder_id, owner_id, found_item_id || null, requested_by]
+      [item.finder_id, owner_id, found_item_id]
     );
 
     if (result.rowCount === 0) {
-      return next(new AppError('Chat permission request already exists', 409));
+      return next(new AppError('You have already requested chat for this item', 409));
     }
 
     return sendSuccess(res, {
       statusCode: 201,
-      message: 'Chat permission requested for admin approval',
+      message: 'Chat request submitted for admin approval',
       data: result.rows[0]
     });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Chat permission state for the logged-in owner on one found item.
+ */
+const getChatRequestState = async (req, res, next) => {
+  try {
+    const found_item_id = Number.parseInt(req.params.foundItemId, 10);
+    if (!found_item_id) {
+      return next(new AppError('Invalid item id', 400));
+    }
+
+    const result = await query(
+      `SELECT cp.id, cp.status::text AS status, cp.review_note, cp.created_at,
+              c.id AS conversation_id
+       FROM chat_permissions cp
+       LEFT JOIN conversations c ON c.permission_id = cp.id
+       WHERE cp.found_item_id = $1 AND cp.owner_id = $2
+       ORDER BY cp.created_at DESC
+       LIMIT 1`,
+      [found_item_id, req.user.id]
+    );
+
+    return sendSuccess(res, { data: result.rowCount ? result.rows[0] : null });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Every chat permission involving the logged-in user (owner or finder).
+ */
+const getMyChatPermissions = async (req, res, next) => {
+  try {
+    const userId = req.user.id;
+    const result = await query(
+      `SELECT cp.id, cp.status::text AS status, cp.review_note, cp.created_at,
+              cp.found_item_id, fi.title AS item_title,
+              c.id AS conversation_id
+       FROM chat_permissions cp
+       LEFT JOIN found_items fi ON fi.id = cp.found_item_id
+       LEFT JOIN conversations c ON c.permission_id = cp.id
+       WHERE cp.finder_id = $1 OR cp.owner_id = $1
+       ORDER BY cp.created_at DESC`,
+      [userId]
+    );
+
+    return sendSuccess(res, { data: result.rows, meta: { count: result.rowCount } });
   } catch (error) {
     next(error);
   }
@@ -139,6 +205,8 @@ const sendMessage = async (req, res, next) => {
 
 module.exports = {
   requestChatPermission,
+  getChatRequestState,
+  getMyChatPermissions,
   getConversations,
   getMessages,
   sendMessage
