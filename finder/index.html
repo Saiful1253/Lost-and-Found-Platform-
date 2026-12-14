@@ -20,12 +20,43 @@
         <h1>Found something? Help it find its way home.</h1>
         <p>Browse items found by the community. Browsing is open to everyone — sign in to see
           full descriptions, report a found item, and follow your claims.</p>
-        <form class="search-bar" id="catalogFilters" role="search">
-          <input type="search" id="catalogSearch" placeholder="Search found items by title…" aria-label="Search found items">
-          <select id="catalogCategory" aria-label="Filter by category">
-            <option value="">All categories</option>
-          </select>
-          <button type="submit" class="btn btn-primary">Search</button>
+        <form class="search-bar catalog-filters" id="catalogFilters" role="search">
+          <div class="filter-field filter-grow">
+            <label for="catalogSearch">Search</label>
+            <input type="search" id="catalogSearch" placeholder="Search found items by title…">
+          </div>
+          <div class="filter-field">
+            <label for="catalogCategory">Category</label>
+            <select id="catalogCategory">
+              <option value="">All categories</option>
+            </select>
+          </div>
+          <div class="filter-field">
+            <label for="catalogLocation">Area</label>
+            <input type="search" id="catalogLocation" placeholder="Area or landmark…">
+          </div>
+          <div class="filter-field">
+            <label for="catalogDateFrom">Found from</label>
+            <input type="date" id="catalogDateFrom">
+          </div>
+          <div class="filter-field">
+            <label for="catalogDateTo">Found to</label>
+            <input type="date" id="catalogDateTo">
+          </div>
+          <div class="filter-field">
+            <label for="catalogSort">Sort by</label>
+            <select id="catalogSort">
+              <option value="newest">Newest listed</option>
+              <option value="oldest">Oldest listed</option>
+              <option value="date_desc">Date found (newest)</option>
+              <option value="date_asc">Date found (oldest)</option>
+              <option value="title">Title (A–Z)</option>
+            </select>
+          </div>
+          <div class="filter-actions">
+            <button type="submit" class="btn btn-primary">Apply filters</button>
+            <button type="button" class="btn btn-outline" id="catalogClear">Clear</button>
+          </div>
         </form>
       </div>
     </section>
