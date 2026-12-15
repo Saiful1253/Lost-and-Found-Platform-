@@ -36,13 +36,21 @@
       if (emptyEl) emptyEl.classList.add('hidden');
 
       listEl.innerHTML = items.map(function (note) {
+        var action = '';
+        if (note.type === 'new_message' || note.type === 'chat_permission') {
+          action = '<a class="btn btn-ghost btn-sm mt-1" href="chat.html">Open chat</a> ';
+        } else if (note.type === 'claim_submitted' || note.type === 'claim_verified' || note.type === 'claim_rejected' || note.type === 'dispute_opened') {
+          action = '<a class="btn btn-ghost btn-sm mt-1" href="claims.html">View claims</a> ';
+        }
         return '<article class="notice ' + (note.is_read ? '' : 'notice-unread') + '" data-id="' + note.id + '">' +
           '<div class="notice-dot" aria-hidden="true"></div>' +
           '<div class="notice-body">' +
             '<div class="flex-between"><strong>' + api.escapeHtml(note.title) + '</strong>' +
             '<span class="small muted">' + api.escapeHtml(api.formatDateTime(note.created_at)) + '</span></div>' +
             (note.body ? '<p class="small muted mt-1">' + api.escapeHtml(note.body) + '</p>' : '') +
-            (note.is_read ? '' : '<button type="button" class="btn btn-ghost btn-sm mt-1" data-read="' + note.id + '">Mark as read</button>') +
+            '<div class="mt-1">' + action +
+            (note.is_read ? '' : '<button type="button" class="btn btn-ghost btn-sm" data-read="' + note.id + '">Mark as read</button>') +
+            '</div>' +
           '</div>' +
         '</article>';
       }).join('');
