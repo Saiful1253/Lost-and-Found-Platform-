@@ -2,6 +2,34 @@ const { query } = require('../../config/db');
 const { sendSuccess } = require('../../utils/response');
 const { AppError } = require('../../middlewares/error.middleware');
 
+const parseId = (value) => {
+  if (!/^\d+$/.test(String(value || ''))) return null;
+  const id = Number.parseInt(value, 10);
+  return Number.isInteger(id) && id > 0 ? id : null;
+};
+
+const CLAIM_ACCESS_SQL = `
+  SELECT c.*, fi.title AS item_title, fi.status AS item_status, fi.finder_id,
+         u.full_name AS claimant_name
+  FROM claims c
+  JOIN found_items fi ON c.found_item_id = fi.id
+  JOIN users u ON u.id = c.claimant_id
+  WHERE c.id = $1
+`;
+
+async function loadClaimOrThrow(id, next) {
+  const result = await query(CLAIM_ACCESS_SQL, [id]);
+  if (result.rowCount === 0) {
+    next(new AppError('Claim not found', 404));
+    return null;
+  }
+  return result.rows[0];
+}
+
+function canAccessClaim(claim, user) {
+  return user.role === 'admin' || claim.claimant_id === user.id || claim.finder_id === user.id;
+}
+
 /**
  * Submit a claim for a found item
  */
@@ -37,6 +65,15 @@ const submitClaim = async (req, res, next) => {
       [found_item_id, claimant_id, statement.trim()]
     );
 
+    // Notify the finder that a claim needs review (best-effort, non-blocking).
+    query(
+      `INSERT INTO notifications (user_id, type, title, body, related_type, related_id)
+       VALUES ($1, 'claim_submitted', 'New claim received',
+               'Someone submitted a claim for your found item. Review it when you can.',
+               'found_item', $2)`,
+      [itemRes.rows[0].finder_id, found_item_id]
+    ).catch(() => {});
+
     return sendSuccess(res, {
       statusCode: 201,
       message: 'Claim submitted successfully for review',
@@ -54,7 +91,8 @@ const getMyClaims = async (req, res, next) => {
   try {
     const claimant_id = req.user.id;
     const result = await query(
-      `SELECT c.*, fi.title AS item_title, fi.status AS item_status
+      `SELECT c.*, fi.title AS item_title, fi.status AS item_status,
+              (SELECT COUNT(*)::int FROM claim_proofs cp WHERE cp.claim_id = c.id) AS proof_count
        FROM claims c
        JOIN found_items fi ON c.found_item_id = fi.id
        WHERE c.claimant_id = $1
@@ -62,31 +100,62 @@ const getMyClaims = async (req, res, next) => {
       [claimant_id]
     );
 
-    return sendSuccess(res, { data: result.rows });
+    return sendSuccess(res, { data: result.rows, meta: { count: result.rowCount } });
   } catch (error) {
     next(error);
   }
 };
 
 /**
- * Upload proof file for a claim
+ * Claims received by a finder for items they posted.
+ */
+const getReceivedClaims = async (req, res, next) => {
+  try {
+    const finder_id = req.user.id;
+    const result = await query(
+      `SELECT c.id, c.found_item_id, c.statement, c.status, c.review_note,
+              c.reviewed_at, c.created_at,
+              fi.title AS item_title, fi.status AS item_status,
+              u.full_name AS claimant_name,
+              (SELECT COUNT(*)::int FROM claim_proofs cp WHERE cp.claim_id = c.id) AS proof_count
+       FROM claims c
+       JOIN found_items fi ON c.found_item_id = fi.id
+       JOIN users u ON u.id = c.claimant_id
+       WHERE fi.finder_id = $1
+       ORDER BY
+         CASE c.status WHEN 'pending' THEN 0 WHEN 'disputed' THEN 1 ELSE 2 END,
+         c.created_at DESC`,
+      [finder_id]
+    );
+
+    return sendSuccess(res, { data: result.rows, meta: { count: result.rowCount } });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Upload proof file for a claim (claimant owner or admin).
  */
 const uploadClaimProof = async (req, res, next) => {
   try {
-    const claim_id = req.params.id;
+    const claim_id = parseId(req.params.id);
     const user_id = req.user.id;
     const { description } = req.body;
 
+    if (!claim_id) return next(new AppError('Invalid claim id', 400));
     if (!req.file) {
       return next(new AppError('Proof file is required', 400));
     }
 
-    const claimRes = await query('SELECT id, claimant_id FROM claims WHERE id = $1', [claim_id]);
-    if (claimRes.rowCount === 0) {
-      return next(new AppError('Claim not found', 404));
-    }
-    if (claimRes.rows[0].claimant_id !== user_id && req.user.role !== 'admin') {
+    const claim = await loadClaimOrThrow(claim_id, next);
+    if (!claim) return;
+
+    if (claim.claimant_id !== user_id && req.user.role !== 'admin') {
       return next(new AppError('You are not authorized to upload proof for this claim', 403));
+    }
+    if (['verified', 'rejected'].includes(claim.status)) {
+      return next(new AppError('Proof cannot be added after a decision has been made', 409));
     }
 
     const fileUrl = `/uploads/${req.file.filename}`;
@@ -108,33 +177,57 @@ const uploadClaimProof = async (req, res, next) => {
 };
 
 /**
- * Review claim status (Admin or Item Finder)
+ * List proofs for a claim (claimant, finder of the item, or admin).
+ */
+const getClaimProofs = async (req, res, next) => {
+  try {
+    const claim_id = parseId(req.params.id);
+    if (!claim_id) return next(new AppError('Invalid claim id', 400));
+
+    const claim = await loadClaimOrThrow(claim_id, next);
+    if (!claim) return;
+
+    if (!canAccessClaim(claim, req.user)) {
+      return next(new AppError('You are not authorized to view these proofs', 403));
+    }
+
+    const result = await query(
+      `SELECT id, claim_id, file_url, file_type, description, uploaded_at
+       FROM claim_proofs
+       WHERE claim_id = $1
+       ORDER BY uploaded_at ASC`,
+      [claim_id]
+    );
+
+    return sendSuccess(res, { data: result.rows, meta: { count: result.rowCount } });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Review claim status (Admin or Item Finder).
  */
 const updateClaimStatus = async (req, res, next) => {
   try {
-    const claim_id = req.params.id;
+    const claim_id = parseId(req.params.id);
     const reviewer_id = req.user.id;
     const { status, review_note } = req.body;
 
+    if (!claim_id) return next(new AppError('Invalid claim id', 400));
     if (!['verified', 'rejected'].includes(status)) {
       return next(new AppError('Status must be either verified or rejected', 400));
     }
 
-    const claimRes = await query(
-      `SELECT c.id, fi.finder_id
-       FROM claims c
-       JOIN found_items fi ON c.found_item_id = fi.id
-       WHERE c.id = $1`,
-      [claim_id]
-    );
+    const claim = await loadClaimOrThrow(claim_id, next);
+    if (!claim) return;
 
-    if (claimRes.rowCount === 0) {
-      return next(new AppError('Claim not found', 404));
-    }
-
-    const isFinder = claimRes.rows[0].finder_id === reviewer_id;
+    const isFinder = claim.finder_id === reviewer_id;
     if (req.user.role !== 'admin' && !isFinder) {
       return next(new AppError('Only admin or the item finder can review this claim', 403));
+    }
+    if (claim.status === 'verified' || claim.status === 'rejected') {
+      return next(new AppError(`This claim has already been ${claim.status}`, 409));
     }
 
     const result = await query(
@@ -159,21 +252,28 @@ const updateClaimStatus = async (req, res, next) => {
 };
 
 /**
- * Open a dispute on a claim
+ * Open a dispute on a claim (claimant or finder of the item).
  */
 const openDispute = async (req, res, next) => {
   try {
-    const claim_id = req.params.id;
+    const claim_id = parseId(req.params.id);
     const raised_by = req.user.id;
     const { reason } = req.body;
 
+    if (!claim_id) return next(new AppError('Invalid claim id', 400));
     if (!reason || !reason.trim()) {
       return next(new AppError('Dispute reason is required', 400));
     }
 
-    const claimRes = await query('SELECT id FROM claims WHERE id = $1', [claim_id]);
-    if (claimRes.rowCount === 0) {
-      return next(new AppError('Claim not found', 404));
+    const claim = await loadClaimOrThrow(claim_id, next);
+    if (!claim) return;
+
+    const isParty = claim.claimant_id === raised_by || claim.finder_id === raised_by;
+    if (!isParty && req.user.role !== 'admin') {
+      return next(new AppError('Only the claimant or the finder can open a dispute', 403));
+    }
+    if (claim.status === 'disputed') {
+      return next(new AppError('A dispute is already open for this claim', 409));
     }
 
     const result = await query(
@@ -188,6 +288,18 @@ const openDispute = async (req, res, next) => {
       [claim_id]
     );
 
+    // The DB trigger already notifies the claimant, so only notify the finder
+    // when the claimant opened the dispute (best-effort).
+    if (claim.claimant_id === raised_by) {
+      query(
+        `INSERT INTO notifications (user_id, type, title, body, related_type, related_id)
+         VALUES ($1, 'dispute_opened', 'Claim dispute opened',
+                 'A dispute was opened for a claim. An admin will review it.',
+                 'found_item', $2)`,
+        [claim.finder_id, claim.found_item_id]
+      ).catch(() => {});
+    }
+
     return sendSuccess(res, {
       statusCode: 201,
       message: 'Dispute opened successfully',
@@ -198,10 +310,50 @@ const openDispute = async (req, res, next) => {
   }
 };
 
+/**
+ * Claim detail (claimant, finder of item, or admin).
+ */
+const getClaimById = async (req, res, next) => {
+  try {
+    const claim_id = parseId(req.params.id);
+    if (!claim_id) return next(new AppError('Invalid claim id', 400));
+
+    const claim = await loadClaimOrThrow(claim_id, next);
+    if (!claim) return;
+
+    if (!canAccessClaim(claim, req.user)) {
+      return next(new AppError('You are not authorized to view this claim', 403));
+    }
+
+    const proofs = await query(
+      `SELECT id, claim_id, file_url, file_type, description, uploaded_at
+       FROM claim_proofs WHERE claim_id = $1 ORDER BY uploaded_at ASC`,
+      [claim_id]
+    );
+
+    // Finder identity stays internal; the claimant only sees their own id
+    // and never the id of the user who reviewed the claim.
+    var publicClaim = { ...claim };
+    delete publicClaim.finder_id;
+    if (claim.claimant_id !== req.user.id && req.user.role !== 'admin') {
+      delete publicClaim.claimant_id;
+    } else if (claim.claimant_id === req.user.id && req.user.role !== 'admin') {
+      delete publicClaim.reviewed_by;
+    }
+
+    return sendSuccess(res, { data: { ...publicClaim, proofs: proofs.rows } });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   submitClaim,
   getMyClaims,
+  getReceivedClaims,
+  getClaimById,
   uploadClaimProof,
+  getClaimProofs,
   updateClaimStatus,
   openDispute
 };
