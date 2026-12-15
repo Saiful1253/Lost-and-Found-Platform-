@@ -370,7 +370,8 @@ CREATE OR REPLACE FUNCTION notify_claim_decision() RETURNS trigger AS $$
 BEGIN
   IF OLD.status IS DISTINCT FROM NEW.status AND NEW.status IN ('verified','rejected','disputed') THEN
     INSERT INTO notifications (user_id, type, title, body, related_type, related_id)
-    VALUES (NEW.claimant_id, CASE NEW.status WHEN 'verified' THEN 'claim_verified' WHEN 'rejected' THEN 'claim_rejected' ELSE 'dispute_opened' END,
+    VALUES (NEW.claimant_id,
+            (CASE NEW.status WHEN 'verified' THEN 'claim_verified' WHEN 'rejected' THEN 'claim_rejected' ELSE 'dispute_opened' END)::notification_type,
             'Claim update', 'Your claim is now ' || NEW.status, 'found_item', NEW.found_item_id);
   END IF;
   RETURN NEW;
