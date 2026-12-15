@@ -13,5 +13,7 @@ window.LL_PANEL = {
   postLabel: 'Post found item',
   myPage: 'found-items.html',
   myLabel: 'My found posts',
-  dashboardPage: 'dashboard.html'
+  dashboardPage: 'dashboard.html',
+  claimsPage: 'claims.html',
+  claimsLabel: 'Claims'
 };
