@@ -320,6 +320,10 @@ const getFoundItemById = async (req, res, next) => {
          (SELECT cp.status::text FROM chat_permissions cp
            WHERE cp.found_item_id = fi.id AND cp.owner_id = $2
            ORDER BY cp.created_at DESC LIMIT 1) AS chat_permission_status,
+         (SELECT c2.id FROM conversations c2
+           JOIN chat_permissions cp2 ON cp2.id = c2.permission_id
+           WHERE cp2.found_item_id = fi.id AND cp2.owner_id = $2 AND cp2.status = 'approved'
+           ORDER BY c2.created_at DESC LIMIT 1) AS chat_conversation_id,
          (SELECT COALESCE(json_agg(
                    json_build_object('id', p.id, 'photo_url', p.photo_url, 'is_primary', p.is_primary)
                    ORDER BY p.is_primary DESC, p.id
