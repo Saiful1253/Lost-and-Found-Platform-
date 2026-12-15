@@ -165,8 +165,9 @@
       setNote(chatNote, 'pill-warn', 'chat pending',
         'An admin is reviewing your chat request. You’ll get a notification when it is decided.');
     } else if (chatState === 'approved') {
+      var convo = item.chat_conversation_id ? (' <a href="chat.html?conversation=' + encodeURIComponent(item.chat_conversation_id) + '">Open chat</a>.') : ' <a href="chat.html">Open chat</a>.';
       setNote(chatNote, 'pill-ok', 'chat approved',
-        'An admin approved this chat. Follow updates on your <a href="notifications.html">notifications page</a>.');
+        'An admin approved this chat.' + convo);
     } else if (chatState === 'rejected') {
       setNote(chatNote, 'pill-warn', 'chat declined',
         'An admin declined the chat request for this item.');
