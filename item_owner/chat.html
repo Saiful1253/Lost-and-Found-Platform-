@@ -1,0 +1,74 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <title>Chats — LostLink</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <header id="site-header"></header>
+
+  <main class="page">
+    <div class="container">
+      <div class="page-head">
+        <div>
+          <h1>Chats</h1>
+          <p id="chatIntro">Private conversations are available only after admin approval.</p>
+        </div>
+        <button type="button" class="btn btn-outline btn-sm" id="refreshChatsBtn">Refresh</button>
+      </div>
+
+      <p class="error-text" id="chatLoadError" role="alert"></p>
+
+      <div class="chat-layout">
+        <aside class="card chat-sidebar" aria-label="Conversations">
+          <div class="flex-between">
+            <h2 class="card-title">Conversations</h2>
+            <span class="pill pill-soft" id="chatCount">—</span>
+          </div>
+          <div id="conversationList">
+            <div class="skeleton" style="height:4rem"></div>
+          </div>
+        </aside>
+
+        <section class="card chat-main" aria-label="Messages">
+          <div class="chat-main-head">
+            <div>
+              <h2 class="card-title" id="chatTitle">Select a conversation</h2>
+              <p class="small muted" id="chatMeta">Messages appear here after you choose a conversation.</p>
+            </div>
+            <span class="pill" id="chatStatusPill" style="display:none"></span>
+          </div>
+
+          <div id="chatMessages" class="chat-messages" aria-live="polite">
+            <div class="empty"><strong>No conversation selected</strong>Choose a conversation from the list.</div>
+          </div>
+
+          <form id="messageForm" class="chat-compose hidden">
+            <label class="sr-only" for="messageBody">Message</label>
+            <textarea id="messageBody" rows="2" maxlength="2000" placeholder="Write a message..." required></textarea>
+            <div class="chat-compose-actions">
+              <span class="small muted" id="messageHint">Be respectful. Share only what is needed for handover.</span>
+              <button type="submit" class="btn btn-primary" id="sendBtn">Send</button>
+            </div>
+            <p class="error-text" id="messageError" role="alert"></p>
+          </form>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer id="site-footer"></footer>
+
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/layout.js"></script>
+  <script src="js/chat.js"></script>
+</body>
+</html>
