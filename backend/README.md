@@ -1,10 +1,10 @@
-# LostLink Backend - Architecture & Development Plan
+﻿# LostLink Backend - Architecture & Development Plan
 
 Backend REST API for **LostLink (Lost and Found Platform)** using **Node.js, Express.js, and PostgreSQL (`lostlink_db`)**.
 
 ---
 
-## 📌 Current Status: 20% Initial Setup (Foundation Ready)
+## ðŸ“Œ Current Status: 20% Initial Setup (Foundation Ready)
 The foundation and initial 20% codebase have been set up:
 - [x] Node.js + Express project skeleton initialized.
 - [x] PostgreSQL connection pool (`pg.Pool`) configured in `src/config/db.js`.
@@ -17,40 +17,40 @@ The foundation and initial 20% codebase have been set up:
 
 ---
 
-## 📁 Codebase Structure
+## ðŸ“ Codebase Structure
 
 ```
 Lost and Found Platform/
-├── backend/
-│   ├── .env                      # Database & server configs
-│   ├── .env.example              # Example environment variables
-│   ├── package.json              # Dependencies & npm scripts
-│   ├── README.md                 # Development roadmap & API plan
-│   └── src/
-│       ├── server.js             # Main server entry point
-│       ├── app.js                # Express app configuration & middlewares
-│       ├── config/
-│       │   ├── db.js             # PostgreSQL connection pool & query helpers
-│       │   └── testDb.js         # Quick script to test DB connection
-│       ├── middlewares/
-│       │   ├── auth.middleware.js# JWT verification & role authorization
-│       │   ├── error.middleware.js # Error handler & custom AppError
-│       │   └── upload.middleware.js# Multer config for image/document uploads
-│       ├── utils/
-│       │   └── response.js       # Standard JSON response format
-│       ├── routes/
-│       │   └── index.js          # Main router (/api/v1)
-│       └── modules/
-│           └── auth/             # Authentication & user sessions (Done in 20%)
+â”œâ”€â”€ backend/
+â”‚   â”œâ”€â”€ .env                      # Database & server configs
+â”‚   â”œâ”€â”€ .env.example              # Example environment variables
+â”‚   â”œâ”€â”€ package.json              # Dependencies & npm scripts
+â”‚   â”œâ”€â”€ README.md                 # Development roadmap & API plan
+â”‚   â””â”€â”€ src/
+â”‚       â”œâ”€â”€ server.js             # Main server entry point
+â”‚       â”œâ”€â”€ app.js                # Express app configuration & middlewares
+â”‚       â”œâ”€â”€ config/
+â”‚       â”‚   â”œâ”€â”€ db.js             # PostgreSQL connection pool & query helpers
+â”‚       â”‚   â””â”€â”€ testDb.js         # Quick script to test DB connection
+â”‚       â”œâ”€â”€ middlewares/
+â”‚       â”‚   â”œâ”€â”€ auth.middleware.js# JWT verification & role authorization
+â”‚       â”‚   â”œâ”€â”€ error.middleware.js # Error handler & custom AppError
+â”‚       â”‚   â””â”€â”€ upload.middleware.js# Multer config for image/document uploads
+â”‚       â”œâ”€â”€ utils/
+â”‚       â”‚   â””â”€â”€ response.js       # Standard JSON response format
+â”‚       â”œâ”€â”€ routes/
+â”‚       â”‚   â””â”€â”€ index.js          # Main router (/api/v1)
+â”‚       â””â”€â”€ modules/
+â”‚           â””â”€â”€ auth/             # Authentication & user sessions (Done in 20%)
 ```
 
 ---
 
-## 🗺️ Step-by-Step Implementation Plan (The Remaining 80%)
+## ðŸ—ºï¸ Step-by-Step Implementation Plan (The Remaining 80%)
 
 Once you review this plan, we will implement each phase sequentially:
 
-### Phase 2: Category & User Profiles (Target: 40% - Completed ✅)
+### Phase 2: Category & User Profiles (Target: 40% - Completed âœ…)
 - **Tables covered**: `categories`, `users`
 - **Implemented**:
   - [x] `GET /api/v1/categories` (Public list of active categories)
@@ -58,21 +58,21 @@ Once you review this plan, we will implement each phase sequentially:
   - [x] `GET /api/v1/users/profile` (Get logged-in user profile)
   - [x] `PUT /api/v1/users/profile` (Update name, phone, avatar)
 
-### Phase 3: Core Found & Lost Items (Target: 60% - Completed ✅)
+### Phase 3: Core Found & Lost Items (Target: 60% - Completed âœ…)
 - **Tables covered**: `found_items`, `lost_reports`, `item_photos`, `location_requests`
 - **Implemented**:
   - [x] `GET /api/v1/items/found` (public **summary only**: id, title, category, date, status, primary photo; search + category + area + date range + allow-listed sort + total)
   - [x] `GET /api/v1/items/found/:id` (auth: finder / item_owner; description + masked location, `is_own`, caller claim/chat/location state; no finder identity or coordinates)
   - [x] `GET /api/v1/items/found/:id/location` (own item or admin-approved `is_location_public`; coordinates only)
   - [x] `GET /api/v1/items/found/mine` (finder: own posts, claim counts, excludes removed)
-  - [x] `PUT /api/v1/items/found/:id`, `DELETE /api/v1/items/found/:id`, `PATCH /api/v1/items/found/:id/status` (`active|matched → returned`; blocked after a verified claim)
+  - [x] `PUT /api/v1/items/found/:id`, `DELETE /api/v1/items/found/:id`, `PATCH /api/v1/items/found/:id/status` (`active|matched â†’ returned`; blocked after a verified claim)
   - [x] `POST /api/v1/items/found` (Finder posts a found item with optional photo upload)
   - [x] `GET /api/v1/items/lost` (Browse lost item reports with search & category filter)
-  - [x] `GET /api/v1/items/lost/mine`, `PUT /api/v1/items/lost/:id`, `DELETE /api/v1/items/lost/:id`, `PATCH /api/v1/items/lost/:id/status` (`active → recovered`)
+  - [x] `GET /api/v1/items/lost/mine`, `PUT /api/v1/items/lost/:id`, `DELETE /api/v1/items/lost/:id`, `PATCH /api/v1/items/lost/:id/status` (`active â†’ recovered`)
   - [x] `POST /api/v1/items/lost` (Owner submits lost report with optional photo upload)
-  - [x] `POST /api/v1/items/:id/request-location` (Request exact location reveal; duplicate open request → 409)
+  - [x] `POST /api/v1/items/:id/request-location` (Request exact location reveal; duplicate open request â†’ 409)
 
-### Phase 4: Claims, Proofs & Dispute System (Target: 80% - Completed ✅)
+### Phase 4: Claims, Proofs & Dispute System (Target: 80% - Completed âœ…)
 - **Tables covered**: `claims`, `claim_proofs`, `disputes`, `listing_reports`
 - **Implemented**:
   - [x] `POST /api/v1/claims` (Owner submits claim for found item)
@@ -82,7 +82,7 @@ Once you review this plan, we will implement each phase sequentially:
   - [x] `POST /api/v1/claims/:id/dispute` (Open dispute if ownership is contested)
   - [x] `POST /api/v1/reports` (Report spam / fake items or messages)
 
-### Phase 5: Secure Chat, Notifications & Admin Moderation (Target: 100% - Completed ✅)
+### Phase 5: Secure Chat, Notifications & Admin Moderation (Target: 100% - Completed âœ…)
 - **Tables covered**: `chat_permissions`, `conversations`, `messages`, `notifications`, `audit_logs`, `v_admin_pending_cases`
 - **Implemented**:
   - [x] `POST /api/v1/chat/permissions` (Item owner requests chat; finder id derived from the item)
@@ -92,14 +92,14 @@ Once you review this plan, we will implement each phase sequentially:
   - [x] `GET /api/v1/admin/pending-cases`, `GET /api/v1/admin/audit-logs`
   - [x] `PATCH /api/v1/admin/chat-permissions/:id`, `PATCH /api/v1/admin/location-requests/:id`
 
-### Phase 6: Admin Map (Completed ✅)
+### Phase 6: Admin Map (Completed âœ…)
 - **Tables covered**: `found_items`, `lost_reports`
 - **Implemented**:
   - [x] `GET /api/v1/admin/map-points` (found + lost reports with coordinates)
   - [x] Admin panel `map.html` with Leaflet + OpenStreetMap markers and filters
   - [x] No external map API key required
 
-### Frontend panels (Phases 0–3, Completed ✅)
+### Frontend panels (Phases 0â€“3, Completed âœ…)
 - `finder/` served on **5501**, `item_owner/` on **5502** (mirrors `admin/server.js`).
 - Public-first catalog with search, category, area, date range and sort; filters sync to the URL.
 - Auth (sign in / up / forgot / reset), dashboards, profile, notifications.
@@ -111,7 +111,7 @@ Once you review this plan, we will implement each phase sequentially:
 
 ---
 
-## ⚙️ How to Run the Initial 20% Backend
+## âš™ï¸ How to Run the Initial 20% Backend
 
 1. **Install Dependencies** (in your terminal outside sandbox or with network):
    ```bash
@@ -130,3 +130,4 @@ Once you review this plan, we will implement each phase sequentially:
    - `GET http://localhost:5000/api/v1/health`
    - `POST http://localhost:5000/api/v1/auth/register`
    - `POST http://localhost:5000/api/v1/auth/login`
+
