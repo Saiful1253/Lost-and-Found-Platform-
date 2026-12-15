@@ -1,4 +1,4 @@
-const { query } = require('../../config/db');
+﻿const { query } = require('../../config/db');
 const { sendSuccess } = require('../../utils/response');
 const { AppError } = require('../../middlewares/error.middleware');
 
@@ -112,20 +112,38 @@ const getConversations = async (req, res, next) => {
   try {
     const userId = req.user.id;
     const result = await query(
-      `SELECT c.*,
+      `SELECT c.id, c.permission_id, c.finder_id, c.owner_id, c.found_item_id,
+              c.status::text AS status, c.created_at, c.updated_at,
               u_finder.full_name AS finder_name,
               u_owner.full_name AS owner_name,
-              fi.title AS item_title
+              fi.title AS item_title,
+              lm.body AS last_message,
+              lm.sent_at AS last_message_at,
+              COALESCE(unread.count, 0)::int AS unread_count
        FROM conversations c
        JOIN users u_finder ON c.finder_id = u_finder.id
        JOIN users u_owner ON c.owner_id = u_owner.id
        LEFT JOIN found_items fi ON c.found_item_id = fi.id
+       LEFT JOIN LATERAL (
+         SELECT m.body, m.sent_at
+         FROM messages m
+         WHERE m.conversation_id = c.id
+         ORDER BY m.sent_at DESC
+         LIMIT 1
+       ) lm ON TRUE
+       LEFT JOIN LATERAL (
+         SELECT COUNT(*)::int AS count
+         FROM messages m
+         WHERE m.conversation_id = c.id
+           AND m.sender_id <> $1
+           AND m.is_read = FALSE
+       ) unread ON TRUE
        WHERE c.finder_id = $1 OR c.owner_id = $1
-       ORDER BY c.updated_at DESC`,
+       ORDER BY COALESCE(lm.sent_at, c.updated_at, c.created_at) DESC`,
       [userId]
     );
 
-    return sendSuccess(res, { data: result.rows });
+    return sendSuccess(res, { data: result.rows, meta: { count: result.rowCount } });
   } catch (error) {
     next(error);
   }
@@ -137,18 +155,34 @@ const getConversations = async (req, res, next) => {
 const getMessages = async (req, res, next) => {
   try {
     const userId = req.user.id;
-    const conversationId = req.params.id;
+    const conversationId = Number.parseInt(req.params.id, 10);
+    if (!conversationId) return next(new AppError('Invalid conversation id', 400));
 
     const conv = await query(
-      'SELECT id FROM conversations WHERE id = $1 AND (finder_id = $2 OR owner_id = $2)',
+      `SELECT c.id, c.finder_id, c.owner_id, c.found_item_id, c.status::text AS status,
+              u_finder.full_name AS finder_name, u_owner.full_name AS owner_name,
+              fi.title AS item_title
+       FROM conversations c
+       JOIN users u_finder ON c.finder_id = u_finder.id
+       JOIN users u_owner ON c.owner_id = u_owner.id
+       LEFT JOIN found_items fi ON c.found_item_id = fi.id
+       WHERE c.id = $1 AND (c.finder_id = $2 OR c.owner_id = $2)`,
       [conversationId, userId]
     );
     if (conv.rowCount === 0) {
       return next(new AppError('Conversation not found or access denied', 404));
     }
 
+    await query(
+      `UPDATE messages
+       SET is_read = TRUE, read_at = COALESCE(read_at, now())
+       WHERE conversation_id = $1 AND sender_id <> $2 AND is_read = FALSE`,
+      [conversationId, userId]
+    );
+
     const messages = await query(
-      `SELECT m.*, u.full_name AS sender_name
+      `SELECT m.id, m.conversation_id, m.sender_id, m.body, m.is_read, m.sent_at, m.read_at,
+              u.full_name AS sender_name
        FROM messages m
        JOIN users u ON m.sender_id = u.id
        WHERE m.conversation_id = $1
@@ -156,7 +190,7 @@ const getMessages = async (req, res, next) => {
       [conversationId]
     );
 
-    return sendSuccess(res, { data: messages.rows });
+    return sendSuccess(res, { data: { conversation: conv.rows[0], messages: messages.rows } });
   } catch (error) {
     next(error);
   }
@@ -168,15 +202,15 @@ const getMessages = async (req, res, next) => {
 const sendMessage = async (req, res, next) => {
   try {
     const senderId = req.user.id;
-    const conversationId = req.params.id;
-    const { body } = req.body;
+    const conversationId = Number.parseInt(req.params.id, 10);
+    const body = String(req.body && req.body.body ? req.body.body : '').trim();
 
-    if (!body || !body.trim()) {
-      return next(new AppError('Message body cannot be empty', 400));
-    }
+    if (!conversationId) return next(new AppError('Invalid conversation id', 400));
+    if (!body) return next(new AppError('Message body cannot be empty', 400));
+    if (body.length > 2000) return next(new AppError('Message is too long (max 2000 characters)', 400));
 
     const conv = await query(
-      'SELECT id, status FROM conversations WHERE id = $1 AND (finder_id = $2 OR owner_id = $2)',
+      'SELECT id, status::text AS status FROM conversations WHERE id = $1 AND (finder_id = $2 OR owner_id = $2)',
       [conversationId, senderId]
     );
     if (conv.rowCount === 0) {
@@ -189,9 +223,11 @@ const sendMessage = async (req, res, next) => {
     const result = await query(
       `INSERT INTO messages (conversation_id, sender_id, body)
        VALUES ($1, $2, $3)
-       RETURNING *`,
-      [conversationId, senderId, body.trim()]
+       RETURNING id, conversation_id, sender_id, body, is_read, sent_at, read_at`,
+      [conversationId, senderId, body]
     );
+
+    await query('UPDATE conversations SET updated_at = now() WHERE id = $1', [conversationId]);
 
     return sendSuccess(res, {
       statusCode: 201,
