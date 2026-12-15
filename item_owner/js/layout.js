@@ -1,4 +1,4 @@
-/* LostLink panel — shared header, footer, toast and small UI helpers. */
+﻿/* LostLink panel — shared header, footer, toast and small UI helpers. */
 (function (global) {
   'use strict';
 
@@ -27,9 +27,9 @@
     var items = [];
     var page = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
 
-    function add(href, label) {
+    function add(href, label, extra) {
       var active = href.toLowerCase() === page ? ' class="active"' : '';
-      items.push('<a href="' + href + '"' + active + '>' + api.escapeHtml(label) + '</a>');
+      items.push('<a href="' + href + '"' + active + (extra || '') + '>' + api.escapeHtml(label) + '</a>');
     }
 
     if (session) add(panel.dashboardPage, 'Dashboard');
@@ -37,6 +37,8 @@
     if (session && session.user.role === panel.role) {
       add(panel.myPage, panel.myLabel);
       add(panel.postPage, panel.postLabel);
+      add(panel.claimsPage || 'claims.html', panel.claimsLabel || 'Claims');
+      add('chat.html', 'Chats', ' id="navChatsLink"');
     }
     return items.join('');
   }
@@ -49,7 +51,7 @@
 
     var user = session.user;
     return '<a class="nav-icon" href="notifications.html" title="Notifications" aria-label="Notifications">' +
-      '<span aria-hidden="true">&#128276;</span></a>' +
+      '<span aria-hidden="true">&#128276;</span><span class="nav-badge hidden" id="navNotifBadge"></span></a>' +
       '<a class="nav-user" href="profile.html">' + avatarHtml(user) +
       '<span class="nav-user-name">' + api.escapeHtml(user.full_name) + '</span></a>' +
       '<button type="button" class="btn btn-ghost btn-sm" id="logoutBtn">Sign out</button>';
@@ -90,6 +92,21 @@
       toastEl.setAttribute('role', 'status');
       document.body.appendChild(toastEl);
     }
+
+    refreshBadges(session);
+  }
+
+  async function refreshBadges(session) {
+    if (!session || !session.user || session.user.role !== panel.role) return;
+    try {
+      var res = await api.apiRequest('/notifications');
+      var unread = (res.data || []).filter(function (n) { return !n.is_read; }).length;
+      var badge = document.getElementById('navNotifBadge');
+      if (badge) {
+        badge.textContent = unread > 99 ? '99+' : String(unread);
+        badge.classList.toggle('hidden', unread === 0);
+      }
+    } catch (e) { /* ignore badge failures */ }
   }
 
   function toast(message, isError, duration) {
@@ -106,7 +123,7 @@
     if (!button) return function () {};
     var original = idleText || button.textContent;
     button.disabled = true;
-    button.textContent = busyText || 'Please wait…';
+    button.textContent = busyText || 'Please wait...';
     return function () {
       button.disabled = false;
       button.textContent = original;
@@ -126,6 +143,7 @@
     emptyState: emptyState,
     initials: initials,
     avatarHtml: avatarHtml,
-    renderChrome: renderChrome
+    renderChrome: renderChrome,
+    refreshBadges: refreshBadges
   };
 })(window);
