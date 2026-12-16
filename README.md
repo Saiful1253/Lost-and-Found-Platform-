@@ -1,6 +1,6 @@
 ﻿# LostLink â€” Finder & Item Owner Panel Plan (v2)
 
-**Status:** Phases 0-5 implemented (public catalog, auth, posting, my posts, map picker, gated detail, claim submission, chat request, filters, claims inbox + proofs, admin-approved chat UI + notifications). Phases 6-7 are still planned.
+**Status:** Phases 0-7 implemented (public catalog, auth, posting, my posts, map picker, gated detail, claim/chat/location flows, claims inbox + proofs, admin-approved chat UI + notifications, dashboards/polish, E2E smoke).
 **Scope:** the two user-facing panels: `finder/` and `item_owner/`.
 **Out of scope:** admin panel, admin Leaflet map (already done), AI chatbot (later phase).
 
@@ -44,7 +44,7 @@
 
 ## 2. Current state (verified)
 
-### Implemented today (Phases 0-5)
+### Implemented today (Phases 0-7)
 
 | Area | Delivered |
 |---|---|
@@ -285,17 +285,17 @@ Verify before coding: `disputes` resolution columns; whether `listing_reports` n
 - **Done when:** finder sees the claim, opens the proof, verifies it, owner's status updates. âœ… Verified via 27 API assertions and Playwright UI flows with 0 console errors.
 
 ### Phase 5 â€” Chat + notifications (1.5 days)
-- Chat UI in both panels with permission gating; polling (5s) or manual refresh.
-- Notifications list, unread badge, mark read / mark all.
-- **Done when:** after admin approves chat, both sides exchange messages and both get notifications.
+- Chat UI in both panels (`chat.html` + shared `chat.js`) with admin-approved access only, conversation list, message thread, 5s polling (paused when hidden) and manual refresh.
+- Notifications list, unread bell badge, mark read / mark all, and quick actions (open chat / view claims).
+- **Done when:** after admin approves chat, both sides exchange messages and both get notifications. ✅ Verified by Playwright smoke (finder send, owner receive, notifications visible) and cleaned test data.
 
 ### Phase 6 â€” Dashboards + polish (1 day)
 - Dashboards, empty states, skeletons, responsive layout, keyboard focus, guestâ†’login continuity.
-- **Done when:** all pages usable at 360px, 768px and desktop widths.
+- **Done when:** all pages usable at 360px, 768px and desktop widths. ✅ Verified by Playwright responsive checks.
 
 ### Phase 7 â€” Testing + docs (1 day)
-- End-to-end script below, README updates.
-- **Done when:** the full script passes from a clean database.
+- End-to-end script executed via API + Playwright smoke (public browse, gated detail 401, auth, post, claim/proof/verify, location request/approval, chat request/approval/messages, return/recovered, admin map/overview).
+- **Done when:** the full script passes from a clean database. ✅ Smoke data cleaned after verification.
 
 ---
 
@@ -347,11 +347,12 @@ Phase 2  post + my posts + map picker
 Phase 3  owner browse + GATED detail + claim
 Phase 4  finder claims inbox + proofs
 Phase 5  chat + notifications ✅
-Phase 6  dashboards + polish
-Phase 7  test + docs
+Phase 6  dashboards + polish ✅
+Phase 7  test + docs ✅
 ```
 
 Suggested first instruction: **Phase 0 + Phase 1** â€” public catalog and auth must exist before any posting or claim flow.
+
 
 
 
