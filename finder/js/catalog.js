@@ -82,8 +82,13 @@
   }
 
   function skeletons() {
+    var n = 1;
+    try {
+      var saved = sessionStorage.getItem('lostlink_catalog_skeletons');
+      if (saved !== null) n = Math.max(0, Math.min(6, parseInt(saved, 10) || 0));
+    } catch (_) {}
     var html = '';
-    for (var i = 0; i < 6; i += 1) html += '<div class="skeleton skeleton-card"></div>';
+    for (var i = 0; i < n; i += 1) html += '<div class="skeleton skeleton-card"></div>';
     grid.innerHTML = html;
   }
 
@@ -223,7 +228,10 @@
       var res = await api.apiRequest('/items/found?' + params.toString());
       var items = (res && res.data) || [];
 
-      if (reset) grid.innerHTML = '';
+      if (reset) {
+        grid.innerHTML = '';
+        try { sessionStorage.setItem('lostlink_catalog_skeletons', String(Math.min(items.length, 6))); } catch (_) {}
+      }
       var total = (res && res.meta && (res.meta.total != null ? res.meta.total : res.meta.count));
       if (total == null) total = items.length;
       updateCount(total);
