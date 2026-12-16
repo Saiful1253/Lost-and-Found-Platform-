@@ -1,10 +1,47 @@
-/* LostLink panel � shared header, footer, toast and small UI helpers. */
+/* LostLink panel - shared header, footer, toast and small UI helpers. */
 (function (global) {
   'use strict';
 
   var api = global.LLApi;
   var auth = global.LLAuth;
   var panel = global.LL_PANEL || {};
+
+  var THEME_KEY = 'lostlink_theme';
+
+  function getSavedTheme() {
+    try {
+      var t = localStorage.getItem(THEME_KEY);
+      if (t === 'dark' || t === 'light') return t;
+    } catch (_) {}
+    return (global.matchMedia && global.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+  }
+
+  function themeIconSvg(theme) {
+    if (theme === 'dark') {
+      return '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+        '<circle cx="12" cy="12" r="4"/>' +
+        '<path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>' +
+      '</svg>';
+    }
+    return '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>' +
+    '</svg>';
+  }
+
+  function applyTheme(theme) {
+    var next = theme === 'dark' ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', next);
+    try { localStorage.setItem(THEME_KEY, next); } catch (_) {}
+    var btn = document.getElementById('themeToggleBtn');
+    if (btn) {
+      btn.innerHTML = themeIconSvg(next);
+      var label = next === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+      btn.setAttribute('aria-label', label);
+      btn.setAttribute('title', label);
+    }
+  }
+
+  applyTheme(getSavedTheme());
 
   function initials(name) {
     return String(name || '?')
@@ -44,13 +81,14 @@
   }
 
   function actionsHtml(session) {
+    var themeBtn = '<button type="button" class="theme-toggle" id="themeToggleBtn" aria-label="Toggle theme" title="Toggle theme">' + themeIconSvg(getSavedTheme()) + '</button>';
     if (!session) {
-      return '<a class="btn btn-outline btn-sm" href="signin.html">Sign In</a>' +
+      return themeBtn + '<a class="btn btn-outline btn-sm" href="signin.html">Sign In</a>' +
         '<a class="btn btn-primary btn-sm" href="signup.html">Sign Up</a>';
     }
 
     var user = session.user;
-    return '<a class="nav-icon" href="notifications.html" title="Notifications" aria-label="Notifications">' +
+    return themeBtn + '<a class="nav-icon" href="notifications.html" title="Notifications" aria-label="Notifications">' +
       '<span aria-hidden="true">&#128276;</span><span class="nav-badge hidden" id="navNotifBadge"></span></a>' +
       '<a class="nav-user" href="profile.html">' + avatarHtml(user) +
       '<span class="nav-user-name">' + api.escapeHtml(user.full_name) + '</span></a>' +
@@ -76,6 +114,15 @@
             '<div class="nav-actions" id="navActions">' + actionsHtml(session) + '</div>' +
           '</div>' +
         '</div>';
+
+      var themeBtnEl = document.getElementById('themeToggleBtn');
+      if (themeBtnEl) {
+        applyTheme(getSavedTheme());
+        themeBtnEl.addEventListener('click', function () {
+          var cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+          applyTheme(cur === 'dark' ? 'light' : 'dark');
+        });
+      }
 
       var logoutBtn = document.getElementById('logoutBtn');
       if (logoutBtn) logoutBtn.addEventListener('click', auth.logout);
@@ -133,7 +180,7 @@
       footer.className = 'footer';
       footer.innerHTML =
         '<div class="container">' +
-          '<span><strong>LostLink</strong> � helping lost things find their way home.</span>' +
+          '<span style="display:inline-flex;align-items:center;gap:6px;"><img src="favicon.svg" alt="LostLink" width="18" height="18" style="border-radius:4px;"><strong>LostLink</strong> &mdash; helping lost things find their way home.</span>' +
           '<span>Lost &amp; Found Platform &copy; ' + new Date().getFullYear() + '</span>' +
         '</div>';
     }
@@ -292,7 +339,7 @@
         '.ll-bot-stage{position:fixed;right:20px;bottom:90px;width:330px;max-width:calc(100vw - 24px);transform-origin:bottom right;transform:rotateX(8deg) translateY(20px) scale(.92);opacity:0;pointer-events:none;transition:transform .3s cubic-bezier(.22,1,.36,1),opacity .22s ease}' +
         '.ll-bot-stage.is-open{opacity:1;pointer-events:auto;transform:rotateX(0deg) translateY(0) scale(1)}' +
         '.ll-bot-mascot{position:absolute;top:-62px;left:14px;width:96px;height:76px;z-index:3;pointer-events:none;filter:drop-shadow(0 12px 18px rgba(15,23,42,.24));animation:llBotMascotBob 3.6s ease-in-out infinite}' +
-        '.ll-bot-panel{position:relative;right:auto;bottom:auto;width:100%;height:390px;max-height:calc(100vh - 170px);background:linear-gradient(180deg,#f8faff 0%,#ffffff 100%);border:1.5px solid rgba(255,255,255,.95);border-radius:20px;display:flex;flex-direction:column;overflow:hidden;opacity:1;pointer-events:auto;transform:none;box-shadow:0 26px 60px rgba(15,23,42,.22),0 8px 20px rgba(37,99,235,.12),inset 0 1px 0 #fff}' +
+        '.ll-bot-panel{position:relative;right:auto;bottom:auto;width:100%;height:390px;max-height:calc(100vh - 170px);background:linear-gradient(180deg,#f8faff 0%,#ffffff 100%);border:1.5px solid rgba(255,255,255,.95);border-radius:20px;display:flex;flex-direction:column;overflow:hidden;opacity:1;pointer-events:inherit;transform:none;box-shadow:0 26px 60px rgba(15,23,42,.22),0 8px 20px rgba(37,99,235,.12),inset 0 1px 0 #fff}' +
         '.ll-bot-head{display:flex;align-items:center;justify-content:flex-end;gap:.65rem;padding:.65rem .9rem;min-height:46px;background:linear-gradient(135deg,#1e40af 0%,#2563eb 55%,#1d4ed8 100%);color:#fff;box-shadow:0 4px 14px rgba(30,64,175,.28),inset 0 1px 0 rgba(255,255,255,.25)}' +
         '.ll-bot-status{display:inline-flex;align-items:center;gap:.42rem;font-size:.84rem;font-weight:700;margin-right:.35rem}' +
         '.ll-bot-dot{width:9px;height:9px;border-radius:50%;background:#4ade80;box-shadow:0 0 10px #4ade80}' +
@@ -313,7 +360,14 @@
         '.ll-bot-form{display:flex;align-items:center;gap:.45rem;padding:.35rem .4rem .35rem .95rem;background:#fff;border:1px solid #e2e8f0;border-radius:999px;box-shadow:0 8px 24px rgba(15,23,42,.08)}' +
         '.ll-bot-input{flex:1;min-height:24px;max-height:76px;resize:none;border:none;background:transparent;font:inherit;font-size:.86rem;line-height:1.35;color:var(--text);padding:.25rem 0}' +
         '.ll-bot-input:focus{outline:none}' +
-        '.ll-bot-send{width:34px;height:34px;border:none;border-radius:50%;background:radial-gradient(circle at 30% 25%,#60a5fa 0%,#2563eb 65%,#1d4ed8 100%);color:#fff;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;box-shadow:0 6px 14px rgba(37,99,235,.34)}';
+        '.ll-bot-send{width:34px;height:34px;border:none;border-radius:50%;background:radial-gradient(circle at 30% 25%,#60a5fa 0%,#2563eb 65%,#1d4ed8 100%);color:#fff;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;box-shadow:0 6px 14px rgba(37,99,235,.34)}' +
+        '[data-theme="dark"] .ll-bot-panel{background:linear-gradient(180deg,#111827 0%,#0b1120 100%);border-color:#1e293b}' +
+        '[data-theme="dark"] .ll-bot-messages{background:radial-gradient(circle at 85% 10%,rgba(37,99,235,.15),transparent 50%),#0b1120}' +
+        '[data-theme="dark"] .ll-bot-msg.assistant{background:#1e293b;color:#f1f5f9;border-color:#334155}' +
+        '[data-theme="dark"] .ll-bot-chip{background:#1e293b;color:#e2e8f0;border-color:#334155}' +
+        '[data-theme="dark"] .ll-bot-chip:hover{background:#172554;border-color:#3b82f6}' +
+        '[data-theme="dark"] .ll-bot-form{background:#111827;border-color:#334155}' +
+        '[data-theme="dark"] .ll-bot-input{color:#f1f5f9}';
       document.head.appendChild(st);
     }
     var role = panel.role === 'item_owner' ? 'item_owner' : 'finder';
@@ -584,8 +638,111 @@
     renderMessages();
   }
 
+  function initFlowerSnow() {
+    var page = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
+    if (page !== 'index.html' && page !== '') return;
+    if (global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (document.getElementById('llFlowerSnow')) return;
+
+    var canvas = document.createElement('canvas');
+    canvas.id = 'llFlowerSnow';
+    canvas.setAttribute('aria-hidden', 'true');
+    canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;';
+    document.body.appendChild(canvas);
+
+    var ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    var w = 0, h = 0, dpr = 1;
+    function resize() {
+      dpr = Math.min(global.devicePixelRatio || 1, 2);
+      w = global.innerWidth;
+      h = global.innerHeight;
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    resize();
+    global.addEventListener('resize', resize);
+
+    var count = w < 640 ? 22 : 38;
+    var petals = [];
+    for (var i = 0; i < count; i++) {
+      petals.push(makePetal(true));
+    }
+
+    function makePetal(randomY) {
+      return {
+        x: Math.random() * w,
+        y: randomY ? Math.random() * h : -20 - Math.random() * 40,
+        r: 4.5 + Math.random() * 5.5,
+        vy: 0.55 + Math.random() * 0.95,
+        vx: (Math.random() - 0.5) * 0.4,
+        swayPhase: Math.random() * Math.PI * 2,
+        swaySpeed: 0.01 + Math.random() * 0.015,
+        rot: Math.random() * Math.PI * 2,
+        rotSpeed: (Math.random() - 0.5) * 0.025,
+        type: Math.random() > 0.35 ? 5 : 6,
+        alpha: 0.45 + Math.random() * 0.4,
+        tint: Math.floor(Math.random() * 3)
+      };
+    }
+
+    function drawFlower(p, isDark) {
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      ctx.globalAlpha = p.alpha;
+
+      var lightColors = ['#93c5fd', '#bfdbfe', '#f9a8d4'];
+      var darkColors = ['#e0f2fe', '#93c5fd', '#fbcfe8'];
+      var fill = (isDark ? darkColors : lightColors)[p.tint];
+      ctx.fillStyle = fill;
+
+      var n = p.type;
+      for (var k = 0; k < n; k++) {
+        ctx.save();
+        ctx.rotate((k * Math.PI * 2) / n);
+        ctx.beginPath();
+        ctx.ellipse(0, -p.r * 0.58, p.r * 0.36, p.r * 0.62, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      ctx.beginPath();
+      ctx.arc(0, 0, p.r * 0.24, 0, Math.PI * 2);
+      ctx.fillStyle = isDark ? '#ffffff' : '#eff6ff';
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function tick() {
+      if (!document.hidden) {
+        ctx.clearRect(0, 0, w, h);
+        var isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+        for (var i = 0; i < petals.length; i++) {
+          var p = petals[i];
+          p.swayPhase += p.swaySpeed;
+          p.x += p.vx + Math.sin(p.swayPhase) * 0.45;
+          p.y += p.vy;
+          p.rot += p.rotSpeed;
+
+          if (p.y > h + 24 || p.x < -30 || p.x > w + 30) {
+            petals[i] = makePetal(false);
+          } else {
+            drawFlower(p, isDark);
+          }
+        }
+      }
+      requestAnimationFrame(tick);
+    }
+
+    requestAnimationFrame(tick);
+  }
+
   renderChrome();
   initChatbot();
+  initFlowerSnow();
 
   global.LLUI = {
     toast: toast,
