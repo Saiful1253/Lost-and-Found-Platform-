@@ -9,6 +9,7 @@ const reportsRoutes = require('../modules/reports/reports.routes');
 const chatRoutes = require('../modules/chat/chat.routes');
 const notificationsRoutes = require('../modules/notifications/notifications.routes');
 const adminRoutes = require('../modules/admin/admin.routes');
+const aiRoutes = require('../modules/ai/ai.routes');
 
 // Health check endpoint
 router.get('/health', (req, res) => {
@@ -37,6 +38,7 @@ router.use('/reports', reportsRoutes);
 router.use('/chat', chatRoutes);
 router.use('/notifications', notificationsRoutes);
 router.use('/admin', adminRoutes);
+router.use('/ai', aiRoutes);
 
 // Remaining modules (Items, Claims, Chat, Admin, etc.) will be added step by step per README.md plan
 
