@@ -1,4 +1,53 @@
 /* Shared helpers for admin pages (api.js must be loaded first) */
+
+/* Mobile hamburger: off-canvas sidebar (only on pages with sidebar + topbar) */
+(function initAdminNav() {
+  const layout = document.querySelector('.layout');
+  const sidebar = document.querySelector('.sidebar');
+  const topbar = document.querySelector('.topbar');
+  if (!layout || !sidebar || !topbar) return;
+
+  sidebar.id = 'adminSidebar';
+  const btn = document.createElement('button');
+  btn.className = 'nav-toggle';
+  btn.type = 'button';
+  btn.id = 'adminNavToggle';
+  btn.setAttribute('aria-label', 'Open menu');
+  btn.setAttribute('aria-expanded', 'false');
+  btn.setAttribute('aria-controls', 'adminSidebar');
+  btn.innerHTML = '<span></span><span></span><span></span>';
+  topbar.prepend(btn);
+
+  const backdrop = document.createElement('div');
+  backdrop.className = 'sidebar-backdrop';
+  backdrop.hidden = true;
+  document.body.appendChild(backdrop);
+
+  const isOpen = () => layout.classList.contains('nav-open');
+  function setOpen(open) {
+    if (open === isOpen()) return;
+    layout.classList.toggle('nav-open', open);
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    btn.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+    backdrop.hidden = !open;
+    document.body.classList.toggle('sidebar-locked', open);
+    if (open) {
+      const first = sidebar.querySelector('a, button');
+      if (first) first.focus();
+    } else {
+      btn.focus();
+    }
+  }
+
+  btn.addEventListener('click', () => setOpen(!isOpen()));
+  backdrop.addEventListener('click', () => setOpen(false));
+  sidebar.addEventListener('click', (e) => {
+    if (e.target && e.target.closest && e.target.closest('a, button') && window.innerWidth <= 900) setOpen(false);
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setOpen(false); });
+  window.addEventListener('resize', () => { if (window.innerWidth > 900) setOpen(false); });
+})();
+
 function requireAdminAuth() {
   const user = getAdminUser();
   if (!user || user.role !== 'admin' || !getAdminToken()) {
