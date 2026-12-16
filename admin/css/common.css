@@ -69,4 +69,26 @@ th { color: var(--muted); font-weight: 600; font-size: 0.8rem; text-transform: u
 .cell-main { font-weight: 600; color: var(--text); }
 .actions-cell { white-space: nowrap; display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; }
 .toast { position: fixed; bottom: 1.5rem; right: 1.5rem; background: #0f172a; color: #fff; padding: 0.8rem 1.25rem; border-radius: 8px; font-size: 0.9rem; box-shadow: 0 10px 25px rgba(0,0,0,0.2); display: none; z-index: 100; max-width: 420px; }
-@media (max-width: 900px) { .layout { flex-direction: column; } .sidebar { width: 100%; position: static; height: auto; overflow-y: visible; } .inline-form { grid-template-columns: 1fr; } .topbar { flex-direction: column; align-items: flex-start; } }
+
+/* Hamburger toggle (hidden on desktop) */
+.nav-toggle { display: none; width: 40px; height: 40px; padding: 0; flex-direction: column; align-items: center; justify-content: center; gap: 5px; background: transparent; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; flex-shrink: 0; }
+.nav-toggle span { display: block; width: 18px; height: 2px; background: var(--text); border-radius: 2px; transition: transform 0.2s ease, opacity 0.2s ease; }
+.nav-toggle:hover { background: #f1f5f9; }
+.sidebar-backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.5); z-index: 15; }
+
+@media (max-width: 900px) {
+  .layout { flex-direction: column; }
+  .sidebar { position: fixed; top: 0; left: 0; bottom: 0; width: 265px; height: 100dvh; z-index: 60; transform: translateX(-100%); transition: transform 0.22s ease; padding-top: 1.25rem; overflow-y: auto; }
+  .layout.nav-open .sidebar { transform: translateX(0); }
+  .nav-toggle { display: inline-flex; }
+  .layout.nav-open .nav-toggle span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
+  .layout.nav-open .nav-toggle span:nth-child(2) { opacity: 0; }
+  .layout.nav-open .nav-toggle span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
+  body.sidebar-locked { overflow: hidden; }
+  .topbar { flex-direction: row; flex-wrap: wrap; align-items: center; padding: 0.75rem 1rem; gap: 0.75rem; }
+  .topbar h2 { font-size: 1.05rem; }
+  .topbar > div:first-of-type { flex: 1; min-width: 0; }
+  .topbar-right { flex-wrap: wrap; gap: 0.5rem 0.75rem; }
+  .page-body { padding: 1.25rem 1rem; }
+  .inline-form { grid-template-columns: 1fr; }
+}
