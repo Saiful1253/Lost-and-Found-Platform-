@@ -263,8 +263,8 @@ tr:last-child td { border-bottom: none; }
 .catalog-filters .filter-field label { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
 .catalog-filters input, .catalog-filters select { width: 100%; min-width: 0; flex: none; }
 .catalog-filters .filter-grow { grid-column: span 2; }
-.catalog-filters .filter-actions { grid-column: 1 / -1; display: flex; gap: 0.5rem; flex-wrap: wrap; }
-.catalog-filters .filter-actions .btn { padding: 0.75rem 1.35rem; }
+.catalog-filters .filter-actions { display: flex; gap: 0.5rem; flex-wrap: nowrap; align-items: center; }
+.catalog-filters .filter-actions .btn { padding: 0.75rem 1.05rem; white-space: nowrap; flex: 1; justify-content: center; }
 
 /* ---------- Detail state notes + coordinates ---------- */
 .state-note { display: flex; align-items: flex-start; gap: 0.5rem; flex-wrap: wrap; font-size: 0.82rem; color: var(--muted); margin-top: 0.75rem; line-height: 1.5; }
@@ -286,6 +286,7 @@ textarea:focus-visible,
 
 @media (max-width: 900px) {
   .catalog-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .catalog-filters .filter-actions { grid-column: 1 / -1; }
 }
 
 @media (max-width: 560px) {
@@ -714,4 +715,113 @@ textarea:focus-visible,
   .ll-bot-stage { right: 12px; bottom: 92px; width: calc(100vw - 24px); }
   .ll-bot-panel { height: 64vh; max-height: calc(100vh - 175px); }
   .ll-bot-mascot { width: 102px; height: 82px; top: -66px; left: 10px; }
+}
+
+/* =========================================================
+   Light / Dark Theme Toggle & Dark Mode Overrides
+   ========================================================= */
+.theme-toggle {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+.theme-toggle:hover {
+  background: #f1f5f9;
+  transform: translateY(-1px);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0b1120;
+  --surface: #111827;
+  --primary: #3b82f6;
+  --primary-hover: #60a5fa;
+  --primary-soft: rgba(59, 130, 246, 0.18);
+  --text: #f1f5f9;
+  --muted: #94a3b8;
+  --border: #1e293b;
+  --shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 16px 38px rgba(0, 0, 0, 0.6);
+}
+
+[data-theme="dark"] .topbar {
+  background: rgba(17, 24, 39, 0.92);
+}
+[data-theme="dark"] .main-nav a { color: #cbd5e1; }
+[data-theme="dark"] .main-nav a:hover,
+[data-theme="dark"] .nav-toggle:hover,
+[data-theme="dark"] .btn-ghost:hover,
+[data-theme="dark"] .nav-icon:hover,
+[data-theme="dark"] .nav-user:hover,
+[data-theme="dark"] .theme-toggle:hover {
+  background: #1e293b;
+  color: var(--text);
+}
+[data-theme="dark"] .btn-ghost { color: #cbd5e1; }
+[data-theme="dark"] .btn-outline { background: #111827; color: var(--text); border-color: #334155; }
+[data-theme="dark"] .btn-outline:hover { background: #1e293b; border-color: #475569; }
+
+[data-theme="dark"] .hero {
+  background: linear-gradient(135deg, #0f172a 0%, #111827 55%, #0c192c 100%);
+}
+[data-theme="dark"] .hero p { color: #94a3b8; }
+
+[data-theme="dark"] .search-bar input,
+[data-theme="dark"] .search-bar select,
+[data-theme="dark"] .form-group input,
+[data-theme="dark"] .form-group select,
+[data-theme="dark"] .form-group textarea,
+[data-theme="dark"] .chat-compose textarea {
+  background: #0f172a;
+  color: var(--text);
+  border-color: #334155;
+}
+[data-theme="dark"] th { background: #0f172a; }
+[data-theme="dark"] .footer { background: #111827; }
+[data-theme="dark"] .detail-location,
+[data-theme="dark"] .action-panel,
+[data-theme="dark"] .claim-row,
+[data-theme="dark"] .proof-item,
+[data-theme="dark"] .notice {
+  background: #0f172a;
+}
+[data-theme="dark"] .claim-row:hover,
+[data-theme="dark"] .notice-unread {
+  background: #172554;
+  border-color: #2563eb;
+}
+[data-theme="dark"] .nav-panel {
+  background: #111827;
+}
+@media (max-width: 900px) {
+  [data-theme="dark"] .nav-panel { background: #111827; }
+}
+
+/* Keep content, inputs, buttons & cards above background flower snow */
+.hero > .container,
+main > .section,
+main > .page,
+.grid,
+.items-grid,
+.search-bar,
+.card,
+.skeleton,
+.btn,
+.footer {
+  position: relative;
+  z-index: 2;
+}
+
+[data-theme="dark"] .skeleton {
+  background: linear-gradient(90deg, #111827 25%, #1e293b 37%, #111827 63%);
+  background-size: 400% 100%;
 }
