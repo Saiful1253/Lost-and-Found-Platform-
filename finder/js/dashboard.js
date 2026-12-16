@@ -1,4 +1,4 @@
-/* LostLink panel — dashboard summary. */
+﻿/* LostLink panel — dashboard summary. */
 (function (global) {
   'use strict';
 
@@ -40,31 +40,39 @@
   }
 
   async function load() {
+    if (recentEl) recentEl.innerHTML = '<div class="skeleton" style="height:4rem"></div><div class="skeleton" style="height:4rem;margin-top:.75rem"></div>';
     try {
+      var isOwner = panel.role === 'item_owner';
       var results = await Promise.all([
         api.apiRequest(apiPath + '/mine'),
         api.apiRequest('/notifications').catch(function () { return { data: [] }; }),
-        panel.role === 'item_owner'
+        isOwner
           ? api.apiRequest('/claims/my').catch(function () { return { data: [] }; })
-          : Promise.resolve({ data: [] })
+          : api.apiRequest('/claims/received').catch(function () { return { data: [] }; }),
+        api.apiRequest('/chat/conversations').catch(function () { return { data: [] }; })
       ]);
 
       var items = results[0].data || [];
       var notifications = results[1].data || [];
       var claims = results[2].data || [];
+      var conversations = results[3].data || [];
 
       var active = items.filter(function (item) { return item.status === 'active' || item.status === 'matched'; });
       var closed = items.filter(function (item) { return item.status === 'returned' || item.status === 'recovered'; });
       var unread = notifications.filter(function (n) { return !n.is_read; });
+      var unreadChat = conversations.reduce(function (sum, c) { return sum + Number(c.unread_count || 0); }, 0);
 
       setStat('statItems', items.length);
       setStat('statActive', active.length);
       setStat('statClosed', closed.length);
       setStat('statUnread', unread.length);
       setStat('statClaims', claims.length);
-      setStat('statPendingClaims', claims.filter(function (c) { return c.status === 'pending'; }).length);
+      setStat('statPendingClaims', claims.filter(function (c) { return c.status === 'pending' || c.status === 'disputed'; }).length);
+      setStat('statChats', conversations.length);
+      setStat('statUnreadChats', unreadChat);
 
       if (recentEl) recentEl.innerHTML = recentHtml(items);
+      if (errorEl) errorEl.textContent = '';
     } catch (error) {
       if (errorEl) errorEl.textContent = error.message;
       if (recentEl) recentEl.innerHTML = ui.emptyState('Could not load dashboard', error.message);
