@@ -1,4 +1,4 @@
-ï»¿/* LostLink panel â€” shared header, footer, toast and small UI helpers. */
+/* LostLink panel — shared header, footer, toast and small UI helpers. */
 (function (global) {
   'use strict';
 
@@ -64,14 +64,68 @@
       header.className = 'topbar';
       header.innerHTML =
         '<div class="container topbar-inner">' +
-          '<a class="brand" href="index.html">Lost<span>Link</span>' +
-            '<span class="brand-tag">' + api.escapeHtml(panel.panelLabel || '') + '</span></a>' +
-          '<nav class="main-nav" aria-label="Main navigation">' + navHtml(session) + '</nav>' +
-          '<div class="nav-actions">' + actionsHtml(session) + '</div>' +
+          '<div class="brand-row">' +
+            '<a class="brand" href="index.html">Lost<span>Link</span>' +
+              '<span class="brand-tag">' + api.escapeHtml(panel.panelLabel || '') + '</span></a>' +
+            '<button class="nav-toggle" id="navToggle" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="navPanel">' +
+              '<span></span><span></span><span></span>' +
+            '</button>' +
+          '</div>' +
+          '<div class="nav-panel" id="navPanel">' +
+            '<nav class="main-nav" id="mainNav" aria-label="Main navigation">' + navHtml(session) + '</nav>' +
+            '<div class="nav-actions" id="navActions">' + actionsHtml(session) + '</div>' +
+          '</div>' +
         '</div>';
 
       var logoutBtn = document.getElementById('logoutBtn');
       if (logoutBtn) logoutBtn.addEventListener('click', auth.logout);
+
+      var navToggle = document.getElementById('navToggle');
+      var navPanel = document.getElementById('navPanel');
+      if (navToggle && navPanel) {
+        var backdrop = document.getElementById('navBackdrop');
+        if (!backdrop) {
+          backdrop = document.createElement('div');
+          backdrop.id = 'navBackdrop';
+          backdrop.className = 'nav-backdrop';
+          backdrop.hidden = true;
+          document.body.appendChild(backdrop);
+        }
+
+        var lastFocused = null;
+        function setNav(open) {
+          header.classList.toggle('nav-open', open);
+          navToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+          navToggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+          backdrop.hidden = !open;
+          document.body.classList.toggle('nav-locked', open);
+          if (open) {
+            lastFocused = document.activeElement;
+            var firstLink = navPanel.querySelector('a, button');
+            if (firstLink) firstLink.focus();
+          } else if (lastFocused === navToggle || navPanel.contains(lastFocused)) {
+            navToggle.focus();
+            lastFocused = null;
+          }
+        }
+        function closeNav() {
+          if (header.classList.contains('nav-open')) setNav(false);
+        }
+
+        navToggle.addEventListener('click', function () {
+          setNav(!header.classList.contains('nav-open'));
+        });
+        backdrop.addEventListener('click', closeNav);
+        navPanel.addEventListener('click', function (e) {
+          if (e.target && e.target.closest('a, button') && window.innerWidth <= 900) closeNav();
+        });
+        document.addEventListener('keydown', function (e) {
+          if (e.key === 'Escape') closeNav();
+        });
+        window.addEventListener('resize', function () {
+          if (window.innerWidth > 900) closeNav();
+        });
+      }
     }
 
     var footer = document.getElementById('site-footer');
@@ -79,7 +133,7 @@
       footer.className = 'footer';
       footer.innerHTML =
         '<div class="container">' +
-          '<span><strong>LostLink</strong> â€” helping lost things find their way home.</span>' +
+          '<span><strong>LostLink</strong> — helping lost things find their way home.</span>' +
           '<span>Lost &amp; Found Platform &copy; ' + new Date().getFullYear() + '</span>' +
         '</div>';
     }
