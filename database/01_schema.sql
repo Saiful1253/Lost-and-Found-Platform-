@@ -264,18 +264,9 @@ CREATE TABLE IF NOT EXISTS platform_settings (
   updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
-CREATE TABLE IF NOT EXISTS chatbot_settings (
-  id              SERIAL PRIMARY KEY,
-  bot_name        VARCHAR(80) NOT NULL DEFAULT 'LostLink Assistant',
-  welcome_message TEXT NOT NULL DEFAULT 'Hi! How can I help you find your item?',
-  system_prompt   TEXT,
-  is_enabled      BOOLEAN NOT NULL DEFAULT TRUE,
-  updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
 CREATE TABLE IF NOT EXISTS chatbot_sessions (
   id         BIGSERIAL PRIMARY KEY,
-  user_id    BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  user_id    BIGINT REFERENCES users(id) ON DELETE CASCADE,
   started_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   ended_at   TIMESTAMPTZ
 );
