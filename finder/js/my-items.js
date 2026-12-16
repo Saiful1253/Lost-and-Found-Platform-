@@ -21,6 +21,7 @@
   var closeStatus = panel.itemKind === 'found' ? 'returned' : 'recovered';
   var closeLabel = panel.itemKind === 'found' ? 'Mark returned' : 'Mark recovered';
   var isFinder = panel.itemKind === 'found';
+  var colCount = isFinder ? 5 : 4;
 
   function statusPill(status) {
     var map = { active: 'pill-ok', matched: 'pill-warn', returned: 'pill-soft', recovered: 'pill-soft', removed: 'pill-warn' };
@@ -59,7 +60,7 @@
   }
 
   async function load() {
-    tbody.innerHTML = '<tr><td colspan="5"><div class="skeleton" style="height:2.5rem"></div></td></tr>';
+    tbody.innerHTML = '<tr><td colspan="' + colCount + '"><div class="skeleton" style="height:2.5rem"></div></td></tr>';
     if (errorEl) errorEl.textContent = '';
     try {
       var res = await api.apiRequest(apiPath + '/mine');
