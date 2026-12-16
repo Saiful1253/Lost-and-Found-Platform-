@@ -41,11 +41,3 @@ INSERT INTO platform_settings (key, value, description) VALUES
   ('maintenance_mode',       'false'::jsonb,                       'Toggle site maintenance'),
   ('backup_enabled',         'true'::jsonb,                        'Daily backup flag (NFR: Backup)')
 ON CONFLICT (key) DO NOTHING;
-
--- Chatbot settings
-INSERT INTO chatbot_settings (bot_name, welcome_message, system_prompt, is_enabled)
-SELECT 'LostLink Assistant',
-       'Hi! I can help you post a lost/found item, send a claim, or understand the approval steps.',
-       'You are the LostLink support assistant. Answer briefly and guide users to: post an item, search, request location, submit a claim with proof, and wait for admin approval before chatting.',
-       TRUE
-WHERE NOT EXISTS (SELECT 1 FROM chatbot_settings);
