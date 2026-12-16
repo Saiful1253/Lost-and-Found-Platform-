@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/app.css">
+  <link rel="stylesheet" href="css/chatbot.css">
 </head>
 <body>
   <header id="site-header"></header>
@@ -23,28 +23,26 @@
         <a class="btn btn-primary" href="post-found.html">Post found item</a>
       </div>
 
-      <div id="dashboardError" class="error-text"></div>
+      <div id="dashboardError" class="error-text" role="alert"></div>
 
       <div class="stat-grid">
-        <div class="stat-card">
-          <div class="stat-label">My found posts</div>
-          <div class="stat-value" id="statItems">â€“</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label">Active listings</div>
-          <div class="stat-value" id="statActive">â€“</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label">Returned / closed</div>
-          <div class="stat-value" id="statClosed">â€“</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label">Unread notifications</div>
-          <div class="stat-value" id="statUnread">â€“</div>
-        </div>
+        <div class="stat-card"><div class="stat-label">My found posts</div><div class="stat-value" id="statItems">—</div></div>
+        <div class="stat-card"><div class="stat-label">Active listings</div><div class="stat-value" id="statActive">—</div></div>
+        <div class="stat-card"><div class="stat-label">Returned / closed</div><div class="stat-value" id="statClosed">—</div></div>
+        <div class="stat-card"><div class="stat-label">Claims received</div><div class="stat-value" id="statClaims">—</div></div>
+        <div class="stat-card"><div class="stat-label">Pending claims</div><div class="stat-value" id="statPendingClaims">—</div></div>
+        <div class="stat-card"><div class="stat-label">Unread notifications</div><div class="stat-value" id="statUnread">—</div></div>
+        <div class="stat-card"><div class="stat-label">Conversations</div><div class="stat-value" id="statChats">—</div></div>
+        <div class="stat-card"><div class="stat-label">Unread chat messages</div><div class="stat-value" id="statUnreadChats">—</div></div>
       </div>
 
-      <div class="card">
+      <div class="quick-links" aria-label="Quick actions">
+        <a class="quick-link" href="claims.html"><strong>Review claims</strong><span>Check proofs and verify or reject.</span></a>
+        <a class="quick-link" href="chat.html"><strong>Open chats</strong><span>Message owners after admin approval.</span></a>
+        <a class="quick-link" href="found-items.html"><strong>Manage posts</strong><span>Edit, close, or mark items returned.</span></a>
+      </div>
+
+      <div class="card mt-2">
         <div class="flex-between">
           <div>
             <h2 class="card-title">Recent found posts</h2>
@@ -65,6 +63,7 @@
   <script src="js/api.js"></script>
   <script src="js/auth.js"></script>
   <script src="js/layout.js"></script>
+  <script src="js/chatbot.js"></script>
   <script src="js/dashboard.js"></script>
 </body>
 </html>
