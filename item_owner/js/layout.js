@@ -1,4 +1,4 @@
-/* LostLink panel — shared header, footer, toast and small UI helpers. */
+/* LostLink panel ï¿½ shared header, footer, toast and small UI helpers. */
 (function (global) {
   'use strict';
 
@@ -133,7 +133,7 @@
       footer.className = 'footer';
       footer.innerHTML =
         '<div class="container">' +
-          '<span><strong>LostLink</strong> — helping lost things find their way home.</span>' +
+          '<span><strong>LostLink</strong> ï¿½ helping lost things find their way home.</span>' +
           '<span>Lost &amp; Found Platform &copy; ' + new Date().getFullYear() + '</span>' +
         '</div>';
     }
@@ -189,7 +189,403 @@
       api.escapeHtml(message || '') + '</div>';
   }
 
+  function launcherBubbleSvg() {
+    return '<svg width="22" height="22" viewBox="0 0 32 32" fill="none" aria-hidden="true">' +
+      '<path d="M16 4C9.37 4 4 8.7 4 14.5c0 2.66 1.14 5.08 3.02 6.92L5.6 26.8a1 1 0 0 0 1.4 1.15l5.15-2.46c1.22.33 2.52.51 3.85.51 6.63 0 12-4.7 12-10.5S22.63 4 16 4Z" fill="#fff"/>' +
+      '<circle cx="11.2" cy="14.5" r="1.75" fill="#1d4ed8"/>' +
+      '<circle cx="16" cy="14.5" r="1.75" fill="#1d4ed8"/>' +
+      '<circle cx="20.8" cy="14.5" r="1.75" fill="#1d4ed8"/>' +
+    '</svg>';
+  }
+
+  function sendPlaneSvg() {
+    return '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">' +
+      '<path d="M21.4 3.2 2.9 10.6c-.9.36-.84 1.66.1 1.94l7.5 2.24 2.24 7.5c.28.94 1.58 1 1.94.1L22.1 3.9a.7.7 0 0 0-.7-.7Z" fill="#fff"/>' +
+      '<path d="M10.5 14.8 21.2 4.1" stroke="#bfdbfe" stroke-width="1.6" stroke-linecap="round"/>' +
+    '</svg>';
+  }
+
+  function miniRobotSvg() {
+    return '<svg width="26" height="26" viewBox="0 0 40 40" fill="none" aria-hidden="true">' +
+      '<defs><radialGradient id="llMiniShell" cx="35%" cy="25%" r="75%"><stop offset="0%" stop-color="#fff"/><stop offset="70%" stop-color="#e2e8f0"/><stop offset="100%" stop-color="#94a3b8"/></radialGradient></defs>' +
+      '<rect x="4" y="13" width="5" height="12" rx="2.5" fill="#2563eb"/>' +
+      '<rect x="31" y="13" width="5" height="12" rx="2.5" fill="#2563eb"/>' +
+      '<path d="M10 15c0-6 4.5-9 10-9s10 3 10 9" stroke="#1d4ed8" stroke-width="2.5" stroke-linecap="round"/>' +
+      '<rect x="7.5" y="9" width="25" height="21" rx="10" fill="url(#llMiniShell)"/>' +
+      '<rect x="11" y="13.5" width="18" height="11" rx="5.5" fill="#0f172a"/>' +
+      '<path d="M14.5 19.5c1-1.6 2.8-1.6 3.8 0" stroke="#38bdf8" stroke-width="2" stroke-linecap="round"/>' +
+      '<path d="M21.7 19.5c1-1.6 2.8-1.6 3.8 0" stroke="#38bdf8" stroke-width="2" stroke-linecap="round"/>' +
+    '</svg>';
+  }
+
+  function peekingRobotSvg() {
+    return '<svg viewBox="0 0 140 112" width="96" height="76" fill="none" aria-hidden="true">' +
+      '<defs>' +
+        '<radialGradient id="llPkShell" cx="32%" cy="24%" r="76%">' +
+          '<stop offset="0%" stop-color="#ffffff"/>' +
+          '<stop offset="58%" stop-color="#e8eefb"/>' +
+          '<stop offset="100%" stop-color="#94a3b8"/>' +
+        '</radialGradient>' +
+        '<linearGradient id="llPkBlue" x1="0" y1="0" x2="1" y2="1">' +
+          '<stop offset="0%" stop-color="#3b82f6"/>' +
+          '<stop offset="100%" stop-color="#1e3a8a"/>' +
+        '</linearGradient>' +
+        '<linearGradient id="llPkVisor" x1="0" y1="0" x2="1" y2="1">' +
+          '<stop offset="0%" stop-color="#020617"/>' +
+          '<stop offset="100%" stop-color="#1e293b"/>' +
+        '</linearGradient>' +
+      '</defs>' +
+      /* Excited blue accent lines */
+      '<path d="M108 18l10-8M114 28l11-2" stroke="#2563eb" stroke-width="3.2" stroke-linecap="round"/>' +
+      /* Headphone band */
+      '<path d="M28 46c0-22 16-36 38-36s38 14 38 36" stroke="url(#llPkBlue)" stroke-width="6.5" stroke-linecap="round"/>' +
+      /* Left & Right 3D Headphones */
+      '<rect x="20" y="34" width="12" height="24" rx="6" fill="url(#llPkBlue)"/>' +
+      '<rect x="22" y="39" width="4" height="14" rx="2" fill="#38bdf8"/>' +
+      '<rect x="100" y="34" width="12" height="24" rx="6" fill="url(#llPkBlue)"/>' +
+      '<rect x="106" y="39" width="4" height="14" rx="2" fill="#38bdf8"/>' +
+      /* Robot 3D Head */
+      '<rect x="29" y="16" width="74" height="53" rx="25" fill="url(#llPkShell)"/>' +
+      '<path d="M40 23c10-4 28-4 40-1" stroke="#fff" stroke-opacity="0.85" stroke-width="3" stroke-linecap="round"/>' +
+      /* Glossy Visor & Happy Eyes */
+      '<rect x="38" y="27" width="56" height="32" rx="15" fill="url(#llPkVisor)"/>' +
+      '<path d="M50 44c2.4-4.5 7.6-4.5 10 0" stroke="#38bdf8" stroke-width="3.6" stroke-linecap="round"/>' +
+      '<path d="M72 44c2.4-4.5 7.6-4.5 10 0" stroke="#38bdf8" stroke-width="3.6" stroke-linecap="round"/>' +
+      /* Torso & Chest Chat Badge */
+      '<path d="M42 69h48l6 24H36l6-24Z" fill="url(#llPkShell)"/>' +
+      '<circle cx="66" cy="81" r="10" fill="url(#llPkBlue)"/>' +
+      '<circle cx="62.5" cy="81" r="1.4" fill="#fff"/>' +
+      '<circle cx="66" cy="81" r="1.4" fill="#fff"/>' +
+      '<circle cx="69.5" cy="81" r="1.4" fill="#fff"/>' +
+      /* Left Hand pointing down */
+      '<path d="M39 74c-10 3-15 11-12 17 2.5 5 11 4 19 1" stroke="url(#llPkShell)" stroke-width="11" stroke-linecap="round"/>' +
+      '<circle cx="48" cy="92" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>' +
+      /* Right Hand gripping header edge */
+      '<path d="M90 73c10 1 18 6 19 12" stroke="url(#llPkShell)" stroke-width="10" stroke-linecap="round"/>' +
+      '<rect x="97" y="81" width="16" height="10" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>' +
+    '</svg>';
+  }
+
+  function formatBotText(text) {
+    var safe = api.escapeHtml(text || '');
+    safe = safe.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    safe = safe.replace(/(?:^|\n)[-*]\s+(.+)/g, function (_, item) {
+      return '<li>' + item + '</li>';
+    });
+    safe = safe.replace(/(<li>.*<\/li>)/gs, '<ul>$1</ul>');
+    return safe.replace(/\n/g, '<br>');
+  }
+
+  function initChatbot() {
+    if (document.getElementById('llBotRoot')) return;
+    if (!document.getElementById('llBotProdStyle')) {
+      var st = document.createElement('style');
+      st.id = 'llBotProdStyle';
+      st.textContent =
+        '.ll-bot-root{position:fixed;right:24px;bottom:24px;z-index:95;perspective:1200px}' +
+        '.ll-bot-pill{position:absolute;right:68px;bottom:15px;background:linear-gradient(135deg,#2563eb 0%,#1d4ed8 100%);color:#fff;font-size:.75rem;font-weight:700;white-space:nowrap;padding:.4rem .78rem;border-radius:999px;box-shadow:0 10px 22px rgba(37,99,235,.35),inset 0 1px 1px rgba(255,255,255,.4);pointer-events:none;animation:llBotPillBob 3.2s ease-in-out infinite;transition:opacity .2s ease,transform .2s ease}' +
+        '.ll-bot-pill::after{content:"";position:absolute;right:-5px;top:50%;width:10px;height:10px;background:#1d4ed8;transform:translateY(-50%) rotate(45deg);border-radius:2px}' +
+        '.ll-bot-root.is-open .ll-bot-pill{opacity:0;transform:translateX(10px) scale(.9)}' +
+        '.ll-bot-fab{position:relative;width:56px;height:56px;border-radius:50%;border:2px solid rgba(255,255,255,.72);background:radial-gradient(circle at 30% 24%,#60a5fa 0%,#2563eb 55%,#1e3a8a 100%);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 6px rgba(59,130,246,.16),0 14px 30px rgba(30,58,138,.42),inset 0 3px 6px rgba(255,255,255,.55);transition:transform .28s cubic-bezier(.22,1,.36,1),box-shadow .28s ease}' +
+        '.ll-bot-fab:hover{transform:translateY(-4px) scale(1.06);box-shadow:0 0 0 9px rgba(59,130,246,.22),0 18px 36px rgba(37,99,235,.5),inset 0 3px 8px rgba(255,255,255,.7)}' +
+        '.ll-bot-fab-ring{position:absolute;inset:-8px;border-radius:50%;border:2px solid rgba(96,165,250,.45);pointer-events:none;animation:llBotPulse 2.6s ease-out infinite}' +
+        '.ll-bot-stage{position:fixed;right:20px;bottom:90px;width:330px;max-width:calc(100vw - 24px);transform-origin:bottom right;transform:rotateX(8deg) translateY(20px) scale(.92);opacity:0;pointer-events:none;transition:transform .3s cubic-bezier(.22,1,.36,1),opacity .22s ease}' +
+        '.ll-bot-stage.is-open{opacity:1;pointer-events:auto;transform:rotateX(0deg) translateY(0) scale(1)}' +
+        '.ll-bot-mascot{position:absolute;top:-62px;left:14px;width:96px;height:76px;z-index:3;pointer-events:none;filter:drop-shadow(0 12px 18px rgba(15,23,42,.24));animation:llBotMascotBob 3.6s ease-in-out infinite}' +
+        '.ll-bot-panel{position:relative;right:auto;bottom:auto;width:100%;height:390px;max-height:calc(100vh - 170px);background:linear-gradient(180deg,#f8faff 0%,#ffffff 100%);border:1.5px solid rgba(255,255,255,.95);border-radius:20px;display:flex;flex-direction:column;overflow:hidden;opacity:1;pointer-events:auto;transform:none;box-shadow:0 26px 60px rgba(15,23,42,.22),0 8px 20px rgba(37,99,235,.12),inset 0 1px 0 #fff}' +
+        '.ll-bot-head{display:flex;align-items:center;justify-content:flex-end;gap:.65rem;padding:.65rem .9rem;min-height:46px;background:linear-gradient(135deg,#1e40af 0%,#2563eb 55%,#1d4ed8 100%);color:#fff;box-shadow:0 4px 14px rgba(30,64,175,.28),inset 0 1px 0 rgba(255,255,255,.25)}' +
+        '.ll-bot-status{display:inline-flex;align-items:center;gap:.42rem;font-size:.84rem;font-weight:700;margin-right:.35rem}' +
+        '.ll-bot-dot{width:9px;height:9px;border-radius:50%;background:#4ade80;box-shadow:0 0 10px #4ade80}' +
+        '.ll-bot-head-actions{display:flex;align-items:center;gap:.3rem}' +
+        '.ll-bot-icon-btn{width:28px;height:28px;border-radius:8px;border:none;background:rgba(255,255,255,.14);color:#fff;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;font-size:1rem;line-height:1}' +
+        '.ll-bot-icon-btn:hover{background:rgba(255,255,255,.26)}' +
+        '.ll-bot-messages{flex:1;overflow-y:auto;padding:.9rem .85rem .7rem;display:flex;flex-direction:column;gap:.65rem;background:radial-gradient(circle at 85% 10%,rgba(219,234,254,.6),transparent 50%),linear-gradient(180deg,#f1f5ff 0%,#f8fafc 45%,#fff 100%)}' +
+        '.ll-bot-row{display:flex;align-items:flex-end;gap:.55rem}.ll-bot-row.user{justify-content:flex-end}' +
+        '.ll-bot-mini-avatar{width:28px;height:28px;border-radius:50%;background:linear-gradient(145deg,#e0ecff,#bfdbfe);border:2px solid #fff;box-shadow:0 4px 10px rgba(37,99,235,.18);display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden}' +
+        '.ll-bot-msg{max-width:82%;padding:.58rem .82rem;border-radius:16px;font-size:.82rem;line-height:1.48;word-break:break-word}' +
+        '.ll-bot-msg.user{background:linear-gradient(135deg,#3b82f6,#1d4ed8);color:#fff;border-bottom-right-radius:5px;box-shadow:0 8px 18px rgba(37,99,235,.26)}' +
+        '.ll-bot-msg.assistant{background:#eef2ff;color:#0f172a;border:1px solid rgba(199,210,254,.75);border-bottom-left-radius:5px;box-shadow:0 4px 12px rgba(15,23,42,.05)}' +
+        '.ll-bot-chips{display:flex;flex-wrap:wrap;gap:.45rem;margin-top:.15rem}' +
+        '.ll-bot-chip{display:inline-flex;align-items:center;gap:.38rem;border:1px solid #dbeafe;background:#fff;color:#1e293b;font:inherit;font-size:.76rem;font-weight:600;padding:.42rem .78rem;border-radius:999px;cursor:pointer;box-shadow:0 3px 10px rgba(15,23,42,.06)}' +
+        '.ll-bot-chip:hover{background:#eff6ff;border-color:#93c5fd;transform:translateY(-1px)}' +
+        '.ll-bot-chip-ico{width:16px;height:16px;border-radius:50%;background:#2563eb;color:#fff;font-size:.62rem;font-weight:700;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}' +
+        '.ll-bot-form-wrap{padding:.65rem .85rem .85rem;background:transparent}' +
+        '.ll-bot-form{display:flex;align-items:center;gap:.45rem;padding:.35rem .4rem .35rem .95rem;background:#fff;border:1px solid #e2e8f0;border-radius:999px;box-shadow:0 8px 24px rgba(15,23,42,.08)}' +
+        '.ll-bot-input{flex:1;min-height:24px;max-height:76px;resize:none;border:none;background:transparent;font:inherit;font-size:.86rem;line-height:1.35;color:var(--text);padding:.25rem 0}' +
+        '.ll-bot-input:focus{outline:none}' +
+        '.ll-bot-send{width:34px;height:34px;border:none;border-radius:50%;background:radial-gradient(circle at 30% 25%,#60a5fa 0%,#2563eb 65%,#1d4ed8 100%);color:#fff;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;box-shadow:0 6px 14px rgba(37,99,235,.34)}';
+      document.head.appendChild(st);
+    }
+    var role = panel.role === 'item_owner' ? 'item_owner' : 'finder';
+    var storageKey = 'lostlink_bot_' + role;
+    var sessionStorageKey = 'lostlink_bot_sid_' + role;
+    var activeSessionId = sessionStorage.getItem(sessionStorageKey) || null;
+    var quickPrompts = role === 'finder'
+      ? [
+          { ico: 'i', label: 'How it Works', q: 'How does LostLink work for a Finder?' },
+          { ico: '+', label: 'Post Found', q: 'How do I post a found item?' },
+          { ico: '?', label: 'Claims', q: 'How do ownership claims work?' },
+          { ico: '!', label: 'Safety', q: 'Is my location kept private until approved?' }
+        ]
+      : [
+          { ico: 'i', label: 'How it Works', q: 'How does LostLink work for an Item Owner?' },
+          { ico: '+', label: 'Report Lost', q: 'How do I report a lost item?' },
+          { ico: '?', label: 'Claim Item', q: 'How do I claim a found item?' },
+          { ico: '!', label: 'Chat', q: 'How do I chat with a finder?' }
+        ];
+
+    var history = [];
+    try {
+      var saved = sessionStorage.getItem(storageKey);
+      if (saved) history = JSON.parse(saved) || [];
+    } catch (_) { history = []; }
+
+    var root = document.createElement('div');
+    root.id = 'llBotRoot';
+    root.className = 'll-bot-root';
+    root.innerHTML =
+      '<div class="ll-bot-stage" id="llBotStage">' +
+        '<div class="ll-bot-mascot">' + peekingRobotSvg() + '</div>' +
+        '<div class="ll-bot-panel" id="llBotPanel" role="dialog" aria-label="LostLink AI Assistant">' +
+          '<div class="ll-bot-head">' +
+            '<span class="ll-bot-status"><span class="ll-bot-dot"></span><span>Online</span></span>' +
+            '<div class="ll-bot-head-actions">' +
+              '<button type="button" class="ll-bot-icon-btn" id="llBotClear" title="Clear chat" aria-label="Clear chat">&#8635;</button>' +
+              '<button type="button" class="ll-bot-icon-btn" id="llBotMin" title="Minimize" aria-label="Minimize">&minus;</button>' +
+              '<button type="button" class="ll-bot-icon-btn" id="llBotClose" title="Close" aria-label="Close">&times;</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="ll-bot-messages" id="llBotMessages"></div>' +
+          '<div class="ll-bot-form-wrap">' +
+            '<form class="ll-bot-form" id="llBotForm">' +
+              '<textarea class="ll-bot-input" id="llBotInput" rows="1" placeholder="Type your message..."></textarea>' +
+              '<button type="submit" class="ll-bot-send" id="llBotSend" aria-label="Send message">' + sendPlaneSvg() + '</button>' +
+            '</form>' +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="ll-bot-pill">Chat with us!</div>' +
+      '<button type="button" class="ll-bot-fab" id="llBotFab" aria-label="Open LostLink AI Assistant" aria-expanded="false">' +
+        '<span class="ll-bot-fab-ring"></span>' +
+        launcherBubbleSvg() +
+      '</button>';
+    document.body.appendChild(root);
+
+    var fab = document.getElementById('llBotFab');
+    var stageEl = document.getElementById('llBotStage');
+    var minBtn = document.getElementById('llBotMin');
+    var closeBtn = document.getElementById('llBotClose');
+    var clearBtn = document.getElementById('llBotClear');
+    var messagesEl = document.getElementById('llBotMessages');
+    var formEl = document.getElementById('llBotForm');
+    var inputEl = document.getElementById('llBotInput');
+    var sendBtn = document.getElementById('llBotSend');
+    var busy = false;
+    var activeAbort = null;
+    var scrollRaf = 0;
+
+    function saveHistory() {
+      try { sessionStorage.setItem(storageKey, JSON.stringify(history.slice(-20))); } catch (_) {}
+    }
+
+    function scrollBottom() {
+      if (scrollRaf) return;
+      scrollRaf = requestAnimationFrame(function () {
+        scrollRaf = 0;
+        messagesEl.scrollTop = messagesEl.scrollHeight;
+      });
+    }
+
+    function addBotRow(htmlContent) {
+      var row = document.createElement('div');
+      row.className = 'll-bot-row assistant';
+      var av = document.createElement('div');
+      av.className = 'll-bot-mini-avatar';
+      av.innerHTML = miniRobotSvg();
+      var bubble = document.createElement('div');
+      bubble.className = 'll-bot-msg assistant';
+      bubble.innerHTML = htmlContent;
+      row.appendChild(av);
+      row.appendChild(bubble);
+      messagesEl.appendChild(row);
+      return bubble;
+    }
+
+    function renderMessages() {
+      messagesEl.innerHTML = '';
+      if (!history.length) {
+        addBotRow('<strong>Hello! &#128075;</strong><br>How can I help you today?');
+
+        var chips = document.createElement('div');
+        chips.className = 'll-bot-chips';
+        quickPrompts.forEach(function (item) {
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'll-bot-chip';
+          btn.innerHTML = '<span class="ll-bot-chip-ico">' + api.escapeHtml(item.ico) + '</span><span>' + api.escapeHtml(item.label) + '</span>';
+          btn.addEventListener('click', function () { sendMessage(item.q); });
+          chips.appendChild(btn);
+        });
+        messagesEl.appendChild(chips);
+      } else {
+        history.forEach(function (m) {
+          if (m.role === 'user') {
+            var row = document.createElement('div');
+            row.className = 'll-bot-row user';
+            var bubble = document.createElement('div');
+            bubble.className = 'll-bot-msg user';
+            bubble.textContent = m.content;
+            row.appendChild(bubble);
+            messagesEl.appendChild(row);
+          } else {
+            addBotRow(formatBotText(m.content));
+          }
+        });
+      }
+      scrollBottom();
+    }
+
+    function setOpen(open) {
+      stageEl.classList.toggle('is-open', open);
+      root.classList.toggle('is-open', open);
+      fab.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (open) setTimeout(function () { inputEl.focus(); scrollBottom(); }, 90);
+    }
+
+    async function sendMessage(text) {
+      var clean = String(text || '').trim();
+      if (!clean || busy) return;
+      busy = true;
+      sendBtn.disabled = true;
+      inputEl.value = '';
+      inputEl.style.height = 'auto';
+
+      history.push({ role: 'user', content: clean });
+      saveHistory();
+      renderMessages();
+
+      var botEl = addBotRow('<div class="ll-bot-typing"><span></span><span></span><span></span></div>');
+      scrollBottom();
+
+      var fullReply = '';
+      try {
+        var headers = { 'Content-Type': 'application/json' };
+        var tok = api.getToken && api.getToken();
+        if (tok) headers['Authorization'] = 'Bearer ' + tok;
+        activeAbort = new AbortController();
+        var resp = await fetch(api.API_BASE + '/ai/chat', {
+          method: 'POST',
+          signal: activeAbort.signal,
+          headers: headers,
+          body: JSON.stringify({ role: role, session_id: activeSessionId, messages: history.slice(-14) })
+        });
+
+        if (!resp.ok || !resp.body) {
+          var errData = await resp.json().catch(function () { return {}; });
+          throw new Error(errData.message || 'Could not reach LostLink AI');
+        }
+
+        var reader = resp.body.getReader();
+        var decoder = new TextDecoder('utf-8');
+        var buf = '';
+
+        while (true) {
+          var step = await reader.read();
+          if (step.done) break;
+          buf += decoder.decode(step.value, { stream: true });
+          var lines = buf.split('\n');
+          buf = lines.pop() || '';
+          for (var i = 0; i < lines.length; i++) {
+            var line = lines[i].trim();
+            if (!line || line.indexOf('data:') !== 0) continue;
+            var payload = line.slice(5).trim();
+            if (payload === '[DONE]') break;
+            try {
+              var parsed = JSON.parse(payload);
+              if (parsed.error) throw new Error(parsed.error);
+              if (parsed.session_id) {
+                activeSessionId = String(parsed.session_id);
+                try { sessionStorage.setItem(sessionStorageKey, activeSessionId); } catch (_) {}
+              }
+              if (parsed.delta) {
+                fullReply += parsed.delta;
+                botEl.innerHTML = formatBotText(fullReply);
+                scrollBottom();
+              }
+            } catch (e) {
+              if (e && e.message && payload.indexOf('"error"') !== -1) throw e;
+            }
+          }
+        }
+
+        if (!fullReply) fullReply = 'Sorry, I did not receive a response. Please try again.';
+        botEl.innerHTML = formatBotText(fullReply);
+        history.push({ role: 'assistant', content: fullReply });
+        saveHistory();
+      } catch (err) {
+        if (err && err.name === 'AbortError') {
+          if (fullReply) {
+            history.push({ role: 'assistant', content: fullReply });
+            saveHistory();
+          }
+        } else {
+          var msg = (err && err.message) ? err.message : 'Unable to connect to AI assistant.';
+          botEl.innerHTML = '<span style="color:var(--danger)">' + api.escapeHtml(msg) + '</span>';
+        }
+      } finally {
+        activeAbort = null;
+        busy = false;
+        sendBtn.disabled = false;
+        scrollBottom();
+      }
+    }
+
+    fab.addEventListener('click', function () {
+      setOpen(!stageEl.classList.contains('is-open'));
+    });
+    minBtn.addEventListener('click', function () { setOpen(false); });
+    closeBtn.addEventListener('click', function () { setOpen(false); });
+    clearBtn.addEventListener('click', function () {
+      if (activeAbort) activeAbort.abort();
+      if (activeSessionId) {
+        fetch(api.API_BASE + '/ai/session/end', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ session_id: activeSessionId })
+        }).catch(function () {});
+        activeSessionId = null;
+        try { sessionStorage.removeItem(sessionStorageKey); } catch (_) {}
+      }
+      history = [];
+      saveHistory();
+      renderMessages();
+    });
+    formEl.addEventListener('submit', function (e) {
+      e.preventDefault();
+      sendMessage(inputEl.value);
+    });
+    inputEl.addEventListener('input', function () {
+      inputEl.style.height = 'auto';
+      inputEl.style.height = Math.min(inputEl.scrollHeight, 76) + 'px';
+    });
+    inputEl.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage(inputEl.value);
+      }
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && stageEl.classList.contains('is-open')) {
+        setOpen(false);
+        fab.focus();
+      }
+    });
+
+    renderMessages();
+  }
+
   renderChrome();
+  initChatbot();
 
   global.LLUI = {
     toast: toast,
