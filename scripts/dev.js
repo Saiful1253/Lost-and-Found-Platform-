@@ -3,24 +3,30 @@ const path = require('path');
 
 const root = path.resolve(__dirname, '..');
 const procs = [];
-function run(name, cmd, args, cwd) {
-  const p = spawn(cmd, args, { cwd, stdio: 'pipe', shell: process.platform === 'win32' });
+
+const services = [
+  { name: 'backend',    cmd: 'npm',  args: ['run', 'start'], cwd: path.join(root, 'backend'),    url: 'http://localhost:5000 (API: /api/v1)' },
+  { name: 'admin',      cmd: 'node', args: ['server.js'],    cwd: path.join(root, 'admin'),      url: 'http://localhost:5500' },
+  { name: 'finder',     cmd: 'node', args: ['server.js'],    cwd: path.join(root, 'finder'),     url: 'http://localhost:5501' },
+  { name: 'item-owner', cmd: 'node', args: ['server.js'],    cwd: path.join(root, 'item_owner'), url: 'http://localhost:5502' },
+];
+
+function run(svc) {
+  const p = spawn(svc.cmd, svc.args, { cwd: svc.cwd, stdio: 'pipe', shell: process.platform === 'win32' });
   procs.push(p);
-  const prefix = '[' + name + ']';
-  p.stdout.on('data', d => process.stdout.write(prefix + ' ' + d.toString()));
-  p.stderr.on('data', d => process.stderr.write(prefix + ' ' + d.toString()));
-  p.on('exit', (code) => {
-    console.log(prefix + ' exited with code ' + code);
-  });
+  const prefix = '[' + svc.name + ']';
+  p.stdout.on('data', (d) => process.stdout.write(prefix + ' ' + d.toString()));
+  p.stderr.on('data', (d) => process.stderr.write(prefix + ' ' + d.toString()));
+  p.on('exit', (code) => console.log(prefix + ' exited with code ' + code));
   return p;
 }
 
-run('backend', 'npm', ['run', 'start'], path.join(root, 'backend'));
-run('admin', 'node', ['server.js'], path.join(root, 'admin'));
+console.log('Starting LostLink project...\n');
+for (const svc of services) run(svc);
 
-console.log('Dev servers starting...');
-console.log('Backend: http://localhost:5000');
-console.log('Admin:   http://localhost:5500/index.html');
+console.log('LostLink is running:');
+for (const svc of services) console.log(`  - ${svc.name.padEnd(10)} ${svc.url}`);
+console.log('\nPress Ctrl+C to stop all services.\n');
 
 function shutdown() {
   for (const p of procs) {
