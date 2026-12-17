@@ -1,5 +1,6 @@
 /* Login page styles (extracted) */
-.login-page { display: flex; align-items: center; justify-content: center; min-height: 100vh; background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%); padding: 1.5rem; }
+html, .ll-login-body { height: 100vh; overflow: hidden; }
+.login-page { display: flex; align-items: center; justify-content: center; height: 100vh; background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%); padding: 1.5rem; overflow: hidden; }
 .login-card { background: #fff; width: 100%; max-width: 420px; border-radius: 14px; padding: 2.25rem; box-shadow: 0 20px 45px rgba(0,0,0,0.25); }
 .login-brand { text-align: center; margin-bottom: 1.75rem; }
 .login-brand .badge { display: inline-block; background: #dbeafe; color: #2563eb; font-size: 0.75rem; font-weight: 700; padding: 0.25rem 0.65rem; border-radius: 999px; margin-bottom: 0.6rem; letter-spacing: 0.5px; text-transform: uppercase; }
@@ -9,7 +10,7 @@
 .demo-hint { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid #e2e8f0; font-size: 0.8rem; color: #64748b; text-align: center; }
 
 /* Split login design */
-.ll-login-body { position: relative; min-height: 100vh; display: flex; flex-direction: column; overflow-x: hidden; background: #0a173f; font-family: 'Chakra Petch', sans-serif; }
+.ll-login-body { position: relative; height: 100vh; display: flex; flex-direction: column; overflow: hidden; background: #0a173f; font-family: 'Chakra Petch', sans-serif; }
 .ll-bg-decor { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
 .ll-bg-svg { width: 100%; height: 100%; display: block; }
 .ll-snowfall { position: fixed; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; }
@@ -17,18 +18,18 @@
 @keyframes ll-snow-fall { 0%{transform:translate3d(0,-12vh,0) rotate(0deg);} 100%{transform:translate3d(var(--drift),112vh,0) rotate(var(--rotation));} }
 @keyframes ll-snow-sway { from{margin-left:-12px;} to{margin-left:12px;} }
 @media (prefers-reduced-motion: reduce) { .ll-snowflake{animation:none;} }
-.ll-topbar { position: relative; z-index: 2; display: flex; justify-content: space-between; align-items: center; padding: 1.5rem 2.75rem; }
+.ll-topbar { position: relative; z-index: 2; display: flex; justify-content: space-between; align-items: center; padding: 1.25rem 2rem; flex-shrink: 0; }
 .ll-brand-top { display: flex; align-items: center; gap: 0.6rem; color: #fff; font-size: 1.35rem; font-weight: 700; letter-spacing: -0.3px; }
 .ll-tagline { color: rgba(255,255,255,0.8); font-size: 0.85rem; font-weight: 500; letter-spacing: 0.3px; }
-.ll-login-main { position: relative; z-index: 2; flex: 1; display: flex; align-items: center; justify-content: center; padding: 1rem 1.5rem 2.5rem; }
-.ll-login-card { width: 100%; max-width: 860px; display: grid; grid-template-columns: 340px 1fr; background: #fff; border-radius: 18px; overflow: hidden; box-shadow: 0 28px 65px rgba(3,10,32,0.45); }
+.ll-login-main { position: relative; z-index: 2; flex: 1; display: flex; align-items: center; justify-content: center; padding: 1rem 1.5rem 2rem; box-sizing: border-box; overflow: hidden; }
+.ll-login-card { width: 100%; max-width: 860px; max-height: 92vh; display: grid; grid-template-columns: 340px 1fr; background: #fff; border-radius: 18px; overflow: hidden; box-shadow: 0 28px 65px rgba(3,10,32,0.45); }
 .ll-login-left { background: linear-gradient(180deg,#ebf1ff 0%,#dce6ff 100%); padding: 2.5rem 2rem; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; position: relative; }
 .ll-login-left::after { content:''; position:absolute; bottom:0; left:0; right:0; height:54px; background: radial-gradient(ellipse at 50% 100%, rgba(199,214,255,0.7) 0%, transparent 75%); pointer-events:none; }
 .ll-illustration { margin-bottom: 1rem; }
 .ll-login-left h2 { font-size: 1.75rem; font-weight: 700; color: #111827; margin-bottom: 0.45rem; }
 .ll-login-left p { font-size: 0.92rem; color: #4b5563; line-height: 1.5; }
-.ll-login-right { padding: 2.75rem 3rem 2.25rem; background: #fff; }
-.ll-portal-badge { display: inline-flex; align-items: center; gap: 0.4rem; background: #e8f0fe; color: #2563eb; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.6px; padding: 0.35rem 0.75rem; border-radius: 999px; margin-bottom: 1rem; }
+.ll-login-right { padding: 2rem 2.5rem 1.75rem; background: #fff; overflow-y: auto; display: flex; flex-direction: column; }
+.ll-portal-badge { display: inline-flex; align-items: center; gap: 0.4rem; width: fit-content; background: #e8f0fe; color: #2563eb; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.6px; padding: 0.35rem 0.75rem; border-radius: 999px; margin-bottom: 1rem; }
 .ll-login-right h1 { font-size: 1.65rem; font-weight: 700; color: #0f172a; margin-bottom: 0.35rem; }
 .ll-subtitle { color: #64748b; font-size: 0.92rem; margin-bottom: 1.75rem; }
 .ll-field { margin-bottom: 1.15rem; }
