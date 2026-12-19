@@ -112,11 +112,6 @@ async function resolveOrCreateSession(sessionId, userId) {
 }
 
 const chat = async (req, res, next) => {
-  const upstreamAbort = new AbortController();
-  req.on('close', () => {
-    if (!res.writableEnded) upstreamAbort.abort();
-  });
-
   try {
     const apiKey = process.env.GROQ_API_KEY;
     if (!apiKey) {
@@ -153,7 +148,6 @@ const chat = async (req, res, next) => {
 
     const upstream = await fetch(GROQ_API_URL, {
       method: 'POST',
-      signal: upstreamAbort.signal,
       headers: {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${apiKey}`
@@ -172,7 +166,6 @@ const chat = async (req, res, next) => {
         stop: null
       })
     });
-
     if (!upstream.ok || !upstream.body) {
       const errText = await upstream.text().catch(() => '');
       return next(new AppError(`AI service error (${upstream.status}): ${errText.slice(0, 200)}`, 502));

@@ -358,7 +358,7 @@
         '.ll-bot-chip-ico{width:16px;height:16px;border-radius:50%;background:#2563eb;color:#fff;font-size:.62rem;font-weight:700;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}' +
         '.ll-bot-form-wrap{padding:.65rem .85rem .85rem;background:transparent}' +
         '.ll-bot-form{display:flex;align-items:center;gap:.45rem;padding:.35rem .4rem .35rem .95rem;background:#fff;border:1px solid #e2e8f0;border-radius:999px;box-shadow:0 8px 24px rgba(15,23,42,.08)}' +
-        '.ll-bot-input{flex:1;min-height:24px;max-height:76px;resize:none;border:none;background:transparent;font:inherit;font-size:.86rem;line-height:1.35;color:var(--text);padding:.25rem 0}' +
+        '.ll-bot-input{flex:1;min-height:24px;max-height:76px;resize:none;border:none;background:transparent;font:inherit;font-size:.86rem;line-height:1.35;color:#000;padding:.25rem 0}' +
         '.ll-bot-input:focus{outline:none}' +
         '.ll-bot-send{width:34px;height:34px;border:none;border-radius:50%;background:radial-gradient(circle at 30% 25%,#60a5fa 0%,#2563eb 65%,#1d4ed8 100%);color:#fff;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;box-shadow:0 6px 14px rgba(37,99,235,.34)}' +
         '[data-theme="dark"] .ll-bot-panel{background:linear-gradient(180deg,#111827 0%,#0b1120 100%);border-color:#1e293b}' +
@@ -367,7 +367,8 @@
         '[data-theme="dark"] .ll-bot-chip{background:#1e293b;color:#e2e8f0;border-color:#334155}' +
         '[data-theme="dark"] .ll-bot-chip:hover{background:#172554;border-color:#3b82f6}' +
         '[data-theme="dark"] .ll-bot-form{background:#111827;border-color:#334155}' +
-        '[data-theme="dark"] .ll-bot-input{color:#f1f5f9}';
+        '[data-theme="dark"] .ll-bot-input{color:#f1f5f9;background:#0f172a}' +
+        '[data-theme="dark"] .ll-bot-input::placeholder{color:#94a3b8;opacity:1}';
       document.head.appendChild(st);
     }
     var role = panel.role === 'item_owner' ? 'item_owner' : 'finder';
@@ -584,7 +585,7 @@
           }
         } else {
           var msg = (err && err.message) ? err.message : 'Unable to connect to AI assistant.';
-          botEl.innerHTML = '<span style="color:var(--danger)">' + api.escapeHtml(msg) + '</span>';
+          botEl.innerHTML = '<span style="color:#dc2626">' + api.escapeHtml(msg) + '</span>';
         }
       } finally {
         activeAbort = null;
