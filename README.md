@@ -51,7 +51,7 @@
 | Panels | `finder/` (port 5501) and `item_owner/` (port 5502) with shared JS/CSS; public grid, auth pages, dashboard, profile, notifications, claims inbox |
 | Backend reads | `GET /items/found` returns **summary only** with search, category, area, date range and sort; gated `GET /items/found/:id`; approved-pin `GET /items/found/:id/location`; `GET /items/found/mine`; `GET /items/lost/mine`; `GET /claims/received`, `GET /claims/:id`, `GET /claims/:id/proofs` |
 | Backend writes | `PUT` / `DELETE` / `PATCH â€¦/status` for found items and lost reports; `PATCH /notifications/read-all` |
-| Owner actions | Claim submit + live status, extra proof upload, dispute, location request state, listing report, chat request (finder derived server-side) + admin approval state |
+| Owner actions | One combined ownership-verification request submits a claim, required private proof, and a required reason for chat/location access for a single Admin decision; rejected location requests can be retried after 20 seconds; listing reports remain separate |
 | Finder actions | Claims inbox with proof preview, verify/reject + note, dispute |
 | Auth | Forgot-password accepts `panel: finder \| item_owner` and builds reset links to the matching panel |
 | Map | Leaflet + OSM picker on post forms; approved pins link to OpenStreetMap from item detail; admin map shows found + lost markers via `GET /admin/map-points` |
