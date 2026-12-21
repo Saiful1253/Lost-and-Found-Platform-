@@ -8,6 +8,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
   <link rel="stylesheet" href="css/app.css">
   <link rel="stylesheet" href="css/chatbot.css">
 </head>
@@ -58,6 +60,10 @@
               <div class="fact-value" id="detailLocation">Hidden — request access</div>
               <p class="hint mt-1" id="detailLocationNote"></p>
               <p class="coords-line hidden" id="detailCoords"></p>
+              <div id="detailMapWrap" class="detail-map-wrap hidden">
+                <div id="detailMap" class="detail-map" role="application" aria-label="Approved item location map"></div>
+                <p id="detailMapMessage" class="hint detail-map-message hidden" role="status"></p>
+              </div>
             </div>
 
             <div id="detailActions">
@@ -110,6 +116,8 @@
 
   <footer id="site-footer"></footer>
 
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="js/config.js"></script>
   <script src="js/api.js"></script>
   <script src="js/auth.js"></script>

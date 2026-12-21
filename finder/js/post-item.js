@@ -73,13 +73,24 @@
     categoryEl.innerHTML = options;
   }
 
-  async function loadForm() {
+  async function loadCategories(selectedId) {
+    var selected = selectedId === undefined ? categoryEl.value : selectedId;
     try {
-      var categoriesRes = await api.apiRequest('/categories');
-      fillCategories(categoriesRes.data || [], null);
+      var res = await api.apiRequest('/categories');
+      var categories = (res && res.data) || [];
+      fillCategories(categories, selected);
+      if (selected && !categories.some(function (category) {
+        return String(category.id) === String(selected);
+      })) {
+        ui.toast('The selected category is no longer active. Choose another category if needed.', true);
+      }
     } catch (error) {
       ui.toast('Could not load categories: ' + error.message, true);
     }
+  }
+
+  async function loadForm() {
+    await loadCategories('');
 
     if (!isEdit) {
       if (dateEl && !dateEl.value) {
@@ -110,7 +121,7 @@
         var rawDate = item[panel.dateField];
         dateEl.value = rawDate ? String(rawDate).slice(0, 10) : '';
       }
-      fillCategories((await api.apiRequest('/categories')).data || [], item.category_id);
+      await loadCategories(item.category_id);
 
       if (currentPhoto && item.primary_photo_url) {
         currentPhoto.src = api.mediaUrl(item.primary_photo_url);
@@ -230,5 +241,6 @@
     }
   });
 
+  api.onDataChanged(function () { return loadCategories(); });
   loadForm();
 })(window);

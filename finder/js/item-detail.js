@@ -16,6 +16,11 @@
   var loadingEl = document.getElementById('detailLoading');
   var errorEl = document.getElementById('detailError');
   var item = null;
+  var locationRetryTimer = null;
+  var locationRenderVersion = 0;
+  var locationMap = null;
+  var locationMarker = null;
+  var locationTileLayer = null;
 
   function escape(value) { return api.escapeHtml(value); }
 
@@ -87,31 +92,108 @@
     }
   }
 
-  async function renderCoordinates() {
+  function hideRenderedLocation() {
     var coordsEl = document.getElementById('detailCoords');
-    if (!coordsEl || (!item.is_own && !item.is_location_public)) return;
+    var mapWrap = document.getElementById('detailMapWrap');
+    var mapMessage = document.getElementById('detailMapMessage');
+    if (coordsEl) {
+      coordsEl.innerHTML = '';
+      coordsEl.classList.add('hidden');
+    }
+    if (mapWrap) mapWrap.classList.add('hidden');
+    if (mapMessage) {
+      mapMessage.textContent = '';
+      mapMessage.classList.add('hidden');
+    }
+    if (locationMap) {
+      locationMap.remove();
+      locationMap = null;
+      locationMarker = null;
+      locationTileLayer = null;
+    }
+  }
+
+  function showMapMessage(message) {
+    var mapMessage = document.getElementById('detailMapMessage');
+    if (!mapMessage) return;
+    mapMessage.textContent = message;
+    mapMessage.classList.remove('hidden');
+  }
+
+  function renderLocationMap(lat, lng) {
+    var mapEl = document.getElementById('detailMap');
+    var mapWrap = document.getElementById('detailMapWrap');
+    if (!mapEl || !mapWrap) return;
+    mapWrap.classList.remove('hidden');
+
+    if (!global.L) {
+      showMapMessage('The map library could not load. Use the OpenStreetMap link above.');
+      return;
+    }
+
+    if (!locationMap) {
+      locationMap = global.L.map(mapEl, { scrollWheelZoom: false }).setView([lat, lng], 16);
+      locationTileLayer = global.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap contributors'
+      });
+      locationTileLayer.on('tileerror', function () {
+        showMapMessage('OpenStreetMap tiles are temporarily unavailable. The exact coordinates remain available above.');
+      });
+      locationTileLayer.on('tileload', function () {
+        var mapMessage = document.getElementById('detailMapMessage');
+        if (mapMessage) mapMessage.classList.add('hidden');
+      });
+      locationTileLayer.addTo(locationMap);
+      locationMarker = global.L.marker([lat, lng]).addTo(locationMap);
+    } else {
+      locationMap.setView([lat, lng], 16);
+      locationMarker.setLatLng([lat, lng]);
+    }
+    global.setTimeout(function () { if (locationMap) locationMap.invalidateSize(); }, 100);
+  }
+
+  async function renderCoordinates() {
+    var renderVersion = ++locationRenderVersion;
+    var coordsEl = document.getElementById('detailCoords');
+    if (!coordsEl || (!item.is_own && !item.is_location_public)) {
+      hideRenderedLocation();
+      return;
+    }
 
     try {
       var res = await api.apiRequest('/items/found/' + encodeURIComponent(id) + '/location');
+      if (renderVersion !== locationRenderVersion || (!item.is_own && !item.is_location_public)) return;
       var loc = (res && res.data) || {};
+      if (loc.latitude == null || loc.longitude == null) {
+        hideRenderedLocation();
+        return;
+      }
       var lat = Number(loc.latitude);
       var lng = Number(loc.longitude);
-      if (!isFinite(lat) || !isFinite(lng)) return;
+      if (!isFinite(lat) || !isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+        hideRenderedLocation();
+        return;
+      }
 
       var osm = 'https://www.openstreetmap.org/?mlat=' + lat + '&mlon=' + lng +
         '#map=17/' + lat + '/' + lng;
       coordsEl.innerHTML = 'Exact pin: <strong>' + lat.toFixed(5) + ', ' + lng.toFixed(5) + '</strong> · ' +
         '<a href="' + escape(osm) + '" target="_blank" rel="noopener">Open in OpenStreetMap</a>';
       coordsEl.classList.remove('hidden');
+      renderLocationMap(lat, lng);
     } catch (error) {
-      // Coordinates are optional; keep the line hidden when unavailable.
-      coordsEl.classList.add('hidden');
+      if (renderVersion === locationRenderVersion) hideRenderedLocation();
     }
   }
 
   function renderLocationRequest() {
     var requestBtn = document.getElementById('requestLocationBtn');
     if (!requestBtn) return;
+    if (locationRetryTimer) {
+      clearInterval(locationRetryTimer);
+      locationRetryTimer = null;
+    }
 
     var requestState = item.location_request_status;
     if (item.is_own || item.is_location_public || requestState === 'approved') {
@@ -120,8 +202,25 @@
       requestBtn.disabled = true;
       requestBtn.textContent = 'Location request pending';
     } else if (requestState === 'rejected') {
-      requestBtn.disabled = true;
-      requestBtn.textContent = 'Location request declined';
+      var retryAt = item.location_request_retry_at
+        ? new Date(item.location_request_retry_at).getTime()
+        : 0;
+      var updateRetryButton = function () {
+        var remaining = Math.ceil((retryAt - Date.now()) / 1000);
+        if (remaining > 0) {
+          requestBtn.disabled = true;
+          requestBtn.textContent = 'Request again in ' + remaining + 's';
+          return;
+        }
+        requestBtn.disabled = false;
+        requestBtn.textContent = 'Request exact location';
+        if (locationRetryTimer) {
+          clearInterval(locationRetryTimer);
+          locationRetryTimer = null;
+        }
+      };
+      updateRetryButton();
+      if (retryAt > Date.now()) locationRetryTimer = setInterval(updateRetryButton, 1000);
     }
   }
 
@@ -248,6 +347,8 @@
           body: { reason: reason }
         });
         ui.toast(res.message || 'Location request submitted.');
+        item.location_request_status = 'pending';
+        item.location_request_retry_at = null;
         requestBtn.disabled = true;
         requestBtn.textContent = 'Location request pending';
       } catch (error) {
@@ -351,5 +452,6 @@
     });
   }
 
+  api.onDataChanged(load);
   load();
 })(window);

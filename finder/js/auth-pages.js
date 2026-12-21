@@ -39,9 +39,20 @@
     var form = document.getElementById('signinForm');
     var emailEl = document.getElementById('signinEmail');
     var passwordEl = document.getElementById('signinPassword');
+    var passwordToggle = document.getElementById('signinPasswordToggle');
     var errorEl = document.getElementById('signinError');
     var submitBtn = document.getElementById('signinBtn');
     var forgotLink = document.getElementById('forgotLink');
+
+    if (passwordToggle) {
+      passwordToggle.addEventListener('click', function () {
+        var showPassword = passwordEl.type === 'password';
+        passwordEl.type = showPassword ? 'text' : 'password';
+        passwordToggle.setAttribute('aria-pressed', String(showPassword));
+        passwordToggle.setAttribute('aria-label', showPassword ? 'Hide password' : 'Show password');
+        passwordToggle.title = showPassword ? 'Hide password' : 'Show password';
+      });
+    }
 
     if (forgotLink && next) {
       forgotLink.href = 'forgot-password.html?next=' + encodeURIComponent(next);

@@ -213,6 +213,7 @@
 
   if (form) form.addEventListener('submit', sendMessage);
   if (refreshBtn) refreshBtn.addEventListener('click', function () { loadConversations(activeId); });
+  api.onDataChanged(function () { loadConversations(activeId); });
   document.addEventListener('visibilitychange', function () {
     if (!document.hidden && activeId) { loadMessages(activeId, false); loadConversations(activeId); }
   });

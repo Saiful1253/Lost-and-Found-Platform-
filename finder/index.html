@@ -12,29 +12,84 @@
   <link rel="stylesheet" href="css/app.css">
   <link rel="stylesheet" href="css/chatbot.css">
 </head>
-<body>
+<body class="catalog-page">
   <header id="site-header"></header>
 
   <main>
-    <section class="hero">
+    <section class="catalog-hero">
       <div class="container">
-        <h1>Found something? Help it find its way home.</h1>
-        <p>Browse items found by the community. Browsing is open to everyone — sign in to see
-          full descriptions, report a found item, and follow your claims.</p>
-        <form class="search-bar catalog-filters" id="catalogFilters" role="search">
-          <div class="filter-field filter-grow">
+        <div class="catalog-hero-copy">
+          <h1>Found something?<br><span>Help it find its way home.</span></h1>
+          <p>Browse found items by the community. Reuniting lost belongings<br class="desktop-break">
+            with their owners — one item at a time.</p>
+          <div class="catalog-trust"><span aria-hidden="true">✓</span> A trusted community for Lost &amp; Found</div>
+        </div>
+        <svg class="catalog-illustration" viewBox="0 0 560 250" role="img" aria-label="A box ready to reunite found belongings with their owners">
+          <defs>
+            <linearGradient id="catalog-box" x1="0" x2="1" y1="0" y2="1">
+              <stop offset="0" stop-color="#f8c79f"/><stop offset="1" stop-color="#ad6548"/>
+            </linearGradient>
+            <linearGradient id="catalog-blue" x1="0" x2="1" y1="0" y2="1">
+              <stop offset="0" stop-color="#91a8ff"/><stop offset="1" stop-color="#3159d7"/>
+            </linearGradient>
+            <filter id="catalog-glow" x="-50%" y="-50%" width="200%" height="200%">
+              <feGaussianBlur stdDeviation="9"/>
+            </filter>
+          </defs>
+          <ellipse cx="314" cy="215" rx="190" ry="17" fill="#3266ff" opacity=".22" filter="url(#catalog-glow)"/>
+          <path d="M92 183c45-36 107-26 144-53 40-30 47-67 96-70 57-3 82 30 134 16 24-7 39-21 56-34" fill="none" stroke="#3857c8" stroke-opacity=".38" stroke-width="2"/>
+          <path d="M124 206c57-26 92-10 145-35 40-19 65-42 110-28 39 12 70 35 125 15" fill="none" stroke="#4775ff" stroke-opacity=".45" stroke-width="2"/>
+          <g transform="translate(145 37) rotate(-17)">
+            <rect width="47" height="86" rx="10" fill="#111a34" stroke="#8296ff" stroke-width="3"/>
+            <rect x="5" y="7" width="37" height="68" rx="6" fill="#19264c"/>
+            <circle cx="23.5" cy="80" r="2" fill="#9aabff"/>
+          </g>
+          <g transform="translate(250 16)">
+            <path d="M19 11a21 21 0 0 1 42 0v13H19z" fill="none" stroke="url(#catalog-blue)" stroke-width="9"/>
+            <rect x="12" y="16" width="12" height="43" rx="6" fill="#7189ff"/>
+            <rect x="56" y="16" width="12" height="43" rx="6" fill="#7189ff"/>
+            <path d="M27 60c4 13 22 17 31 7" fill="none" stroke="#7189ff" stroke-width="5" stroke-linecap="round"/>
+          </g>
+          <g transform="translate(419 34) rotate(24)">
+            <rect width="67" height="48" rx="8" fill="#182442" stroke="#394a78" stroke-width="2"/>
+            <path d="M9 10h49v29H9z" fill="#202d4d"/>
+            <path d="M29 22h10v9H29z" fill="#7284ce"/>
+          </g>
+          <g transform="translate(476 97) rotate(15)">
+            <path d="M8 31V18a26 26 0 0 1 52 0v44H8z" fill="url(#catalog-blue)" stroke="#7088ff" stroke-width="2"/>
+            <path d="M25 14c0-7 18-7 18 0v9H25z" fill="#1e3278" stroke="#7990ff" stroke-width="3"/>
+            <path d="M22 37h24v24H22z" fill="#263d92"/>
+          </g>
+          <g transform="translate(82 119) rotate(-14)">
+            <rect width="42" height="58" rx="8" fill="#263d85" stroke="#6884ff" stroke-width="2"/>
+            <path d="M21 43s-12-8-12-17a7 7 0 0 1 12-4 7 7 0 0 1 12 4c0 9-12 17-12 17z" fill="#9bc5ff"/>
+          </g>
+          <path d="m202 124 105-31 114 28-105 34z" fill="#f3bd97" stroke="#d99470" stroke-width="2"/>
+          <path d="m202 124 114 31v77l-114-31z" fill="url(#catalog-box)" stroke="#d99470" stroke-width="2"/>
+          <path d="m316 155 105-34v78l-105 33z" fill="#98593f" stroke="#c27b58" stroke-width="2"/>
+          <path d="m202 124 54-41 54 46-19 15z" fill="#d99470" stroke="#edb18d" stroke-width="2"/>
+          <path d="m307 129 44-48 70 40-50 13z" fill="#f3c29e" stroke="#e6a783" stroke-width="2"/>
+          <path d="M262 173c0-7 6-13 13-13s13 6 13 13c0 12-13 24-13 24s-13-12-13-24z" fill="#3159b9"/>
+          <circle cx="275" cy="172" r="4" fill="#c6d6ff"/>
+          <path d="M70 46l3 9 9 3-9 3-3 9-3-9-9-3 9-3zM539 123l2 6 6 2-6 2-2 6-2-6-6-2 6-2zM104 85l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#8fa2ff" opacity=".85"/>
+        </svg>
+      </div>
+    </section>
+
+    <section class="catalog-filter-band" aria-label="Filter found items">
+      <div class="container">
+        <form class="catalog-filters" id="catalogFilters" role="search">
+          <div class="filter-field filter-search">
             <label for="catalogSearch">Search</label>
             <input type="search" id="catalogSearch" placeholder="Search found items by title…">
           </div>
           <div class="filter-field">
             <label for="catalogCategory">Category</label>
-            <select id="catalogCategory">
-              <option value="">All categories</option>
-            </select>
+            <select id="catalogCategory"><option value="">All categories</option></select>
           </div>
           <div class="filter-field">
-            <label for="catalogLocation">Area</label>
-            <input type="search" id="catalogLocation" placeholder="Area or landmark…">
+            <label for="catalogLocation">Area / Landmark</label>
+            <input type="search" id="catalogLocation" placeholder="Any area">
           </div>
           <div class="filter-field">
             <label for="catalogDateFrom">Found from</label>
@@ -55,8 +110,8 @@
             </select>
           </div>
           <div class="filter-actions">
-            <button type="submit" class="btn btn-primary">Apply filters</button>
-            <button type="button" class="btn btn-outline" id="catalogClear">Clear</button>
+            <button type="submit" class="btn btn-primary"><span aria-hidden="true">▽</span> Apply Filters</button>
+            <button type="button" class="btn btn-outline" id="catalogClear"><span aria-hidden="true">↻</span> Clear</button>
           </div>
         </form>
       </div>
@@ -66,16 +121,19 @@
       <div class="container">
         <div class="page-head">
           <div>
-            <h1>Found Items</h1>
+            <h1><span class="catalog-cube" aria-hidden="true">◆</span> Found Items</h1>
             <p id="catalogCount">Loading found items…</p>
           </div>
-          <a id="catalogPostBtn" class="btn btn-outline" href="signup.html?next=post-found.html">Sign up to post found item</a>
+          <div class="catalog-page-actions">
+            <a id="catalogPanelSwitch" class="catalog-panel-switch" href="http://localhost:5502/index.html">Item owner catalog</a>
+            <a id="catalogPostBtn" class="catalog-signin-link" href="signup.html?next=post-found.html">Sign in to view details</a>
+          </div>
         </div>
 
         <div class="grid" id="catalogGrid" aria-live="polite"></div>
 
         <div class="center mt-2 hidden" id="catalogMoreWrap">
-          <button type="button" class="btn btn-outline" id="catalogMore">Load more</button>
+          <button type="button" class="btn btn-outline" id="catalogMore">Load more items</button>
         </div>
       </div>
     </section>

@@ -51,8 +51,8 @@
 
   function isLoggedIn() { return !!api.getSession(); }
 
-  function logout() {
-    api.clearSession();
+  async function logout() {
+    await api.clearSession();
     location.href = 'index.html';
   }
 

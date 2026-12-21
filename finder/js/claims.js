@@ -19,6 +19,8 @@
   var refreshBtn = document.getElementById('refreshBtn');
   var claims = [];
   var selectedId = null;
+  var proofDialog = null;
+  var proofObjectUrl = null;
 
   if (intro) {
     intro.textContent = isFinder
@@ -60,16 +62,82 @@
   }
 
   function proofHtml(proof) {
-    var url = api.mediaUrl(proof.file_url);
-    var safe = esc(url);
     var isImage = /^image\//i.test(proof.file_type || '');
-    var preview = isImage
-      ? '<a href="' + safe + '" target="_blank" rel="noopener"><img src="' + safe +
-          '" alt="Claim proof preview" class="proof-image"></a>'
-      : '<a href="' + safe + '" target="_blank" rel="noopener">Open PDF proof &rarr;</a>';
-    return '<div class="proof-item">' + preview +
+    return '<div class="proof-item"><button type="button" class="btn btn-outline btn-sm" data-proof-claim="' +
+      esc(proof.claim_id) + '" data-proof-id="' + esc(proof.id) + '" data-proof-type="' + esc(proof.file_type) + '">' +
+      (isImage ? 'View image proof' : 'View PDF proof') + '</button>' +
       '<div class="cell-sub">' + (proof.description ? esc(proof.description) : 'Proof file') +
       ' · ' + api.formatDateTime(proof.uploaded_at) + '</div></div>';
+  }
+
+  function ensureProofDialog() {
+    if (proofDialog) return;
+    proofDialog = document.createElement('dialog');
+    proofDialog.setAttribute('aria-label', 'Claim proof');
+    proofDialog.style.cssText = 'width:min(900px,calc(100vw - 24px));max-height:90vh;padding:1rem;border:1px solid #cbd5e1;border-radius:12px;background:#fff;color:#0f172a;';
+    proofDialog.innerHTML =
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:1rem">' +
+        '<strong>Ownership proof</strong><button type="button" class="btn btn-outline btn-sm" data-close-proof>Close</button>' +
+      '</div><div data-proof-content style="padding-top:1rem"></div>';
+    document.body.appendChild(proofDialog);
+    proofDialog.addEventListener('click', function (event) {
+      if (event.target === proofDialog || event.target.closest('[data-close-proof]')) proofDialog.close();
+    });
+    proofDialog.addEventListener('close', function () {
+      if (proofObjectUrl) URL.revokeObjectURL(proofObjectUrl);
+      proofObjectUrl = null;
+    });
+  }
+
+  async function openProof(claimId, proofId, fileType) {
+    ensureProofDialog();
+    var content = proofDialog.querySelector('[data-proof-content]');
+    content.textContent = 'Loading proof…';
+    if (!proofDialog.open) proofDialog.showModal();
+    try {
+      var token = api.getToken();
+      var controller = new AbortController();
+      var timedOut = false;
+      var timer = global.setTimeout(function () {
+        timedOut = true;
+        controller.abort();
+      }, 20000);
+      var blob;
+      try {
+        var response = await fetch(api.API_BASE + '/claims/' + encodeURIComponent(claimId) +
+          '/proofs/' + encodeURIComponent(proofId) + '/file', {
+            headers: token ? { Authorization: 'Bearer ' + token } : {},
+            signal: controller.signal
+          });
+        if (!response.ok) {
+          var errorData = await response.json().catch(function () { return {}; });
+          throw new Error(errorData.message || 'Could not load this proof file.');
+        }
+        blob = await response.blob();
+      } catch (error) {
+        if (timedOut) throw new Error('The proof file did not load within 20 seconds.');
+        throw error;
+      } finally {
+        global.clearTimeout(timer);
+      }
+      if (proofObjectUrl) URL.revokeObjectURL(proofObjectUrl);
+      proofObjectUrl = URL.createObjectURL(blob);
+      if (/^image\//i.test(fileType || '')) {
+        var image = document.createElement('img');
+        image.src = proofObjectUrl;
+        image.alt = 'Ownership proof document';
+        image.style.cssText = 'display:block;max-width:100%;max-height:72vh;margin:auto;object-fit:contain;';
+        content.replaceChildren(image);
+      } else {
+        var frame = document.createElement('iframe');
+        frame.src = proofObjectUrl;
+        frame.title = 'Ownership proof document';
+        frame.style.cssText = 'display:block;width:100%;height:72vh;border:1px solid #cbd5e1;';
+        content.replaceChildren(frame);
+      }
+    } catch (error) {
+      content.textContent = error.message;
+    }
   }
 
   function detailHtml(claim) {
@@ -290,5 +358,10 @@
   }
 
   if (refreshBtn) refreshBtn.addEventListener('click', load);
+  detailEl.addEventListener('click', function (event) {
+    var button = event.target.closest('[data-proof-id]');
+    if (button) openProof(button.getAttribute('data-proof-claim'), button.getAttribute('data-proof-id'), button.getAttribute('data-proof-type'));
+  });
+  api.onDataChanged(load);
   load();
 })(window);
