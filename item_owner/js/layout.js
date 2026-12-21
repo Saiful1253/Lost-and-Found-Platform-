@@ -13,6 +13,7 @@
       var t = localStorage.getItem(THEME_KEY);
       if (t === 'dark' || t === 'light') return t;
     } catch (_) {}
+    if (document.body && document.body.classList.contains('catalog-page')) return 'dark';
     return (global.matchMedia && global.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
   }
 
@@ -80,6 +81,59 @@
     return items.join('');
   }
 
+  function setupLocationSharing(session) {
+    if (!session || session.user.role !== panel.role) return;
+    var button = document.getElementById('locationShareToggle');
+    var status = document.getElementById('locationShareStatus');
+    if (!button || !status) return;
+
+    function render(state, message) {
+      var sharing = api.isLocationSharing();
+      button.textContent = sharing ? 'Stop sharing' : 'Share location';
+      button.disabled = state === 'stopping';
+      button.setAttribute('aria-pressed', sharing ? 'true' : 'false');
+      if (state === 'starting') {
+        status.textContent = 'Waiting for GPS permission…';
+      } else if (state === 'stopping') {
+        status.textContent = 'Turning sharing off…';
+      } else if (state === 'error') {
+        status.textContent = message || 'Location sharing could not start.';
+      } else if (sharing) {
+        status.textContent = 'Live location is visible to admins only.';
+      } else {
+        status.textContent = 'Admin-only sharing starts at sign-in; turn off anytime.';
+      }
+    }
+
+    button.addEventListener('click', async function () {
+      try {
+        if (api.isLocationSharing()) {
+          await api.stopLocationSharing();
+          toast('Location sharing turned off.');
+        } else if (await api.startLocationSharing()) {
+          toast('Location sharing is on. Only admins can see it.');
+        }
+      } catch (error) {
+        toast(error.message, true);
+      } finally {
+        render();
+      }
+    });
+
+    global.addEventListener('ll:location-sharing', function (event) {
+      var detail = event.detail || {};
+      render(detail.state, detail.message);
+    });
+
+    render();
+    if (api.shouldAutoStartLocationSharing()) {
+      api.startLocationSharing().catch(function (error) {
+        render('error', error.message);
+        toast(error.message, true);
+      });
+    }
+  }
+
   function actionsHtml(session) {
     var themeBtn = '<button type="button" class="theme-toggle" id="themeToggleBtn" aria-label="Toggle theme" title="Toggle theme">' + themeIconSvg(getSavedTheme()) + '</button>';
     if (!session) {
@@ -88,7 +142,10 @@
     }
 
     var user = session.user;
-    return themeBtn + '<a class="nav-icon" href="notifications.html" title="Notifications" aria-label="Notifications">' +
+    return themeBtn + '<div class="location-share-control">' +
+      '<button type="button" class="btn btn-outline btn-sm" id="locationShareToggle" aria-pressed="false">Share location</button>' +
+      '<span id="locationShareStatus" aria-live="polite">Admin-only sharing starts at sign-in; turn off anytime.</span>' +
+      '</div><a class="nav-icon" href="notifications.html" title="Notifications" aria-label="Notifications">' +
       '<span aria-hidden="true">&#128276;</span><span class="nav-badge hidden" id="navNotifBadge"></span></a>' +
       '<a class="nav-user" href="profile.html">' + avatarHtml(user) +
       '<span class="nav-user-name">' + api.escapeHtml(user.full_name) + '</span></a>' +
@@ -126,6 +183,7 @@
 
       var logoutBtn = document.getElementById('logoutBtn');
       if (logoutBtn) logoutBtn.addEventListener('click', auth.logout);
+      setupLocationSharing(session);
 
       var navToggle = document.getElementById('navToggle');
       var navPanel = document.getElementById('navPanel');
@@ -372,8 +430,10 @@
       document.head.appendChild(st);
     }
     var role = panel.role === 'item_owner' ? 'item_owner' : 'finder';
-    var storageKey = 'lostlink_bot_' + role;
-    var sessionStorageKey = 'lostlink_bot_sid_' + role;
+    var session = api.getSession && api.getSession();
+    var accountKey = session && session.user ? String(session.user.id) : 'guest';
+    var storageKey = 'lostlink_bot_' + role + '_' + accountKey;
+    var sessionStorageKey = 'lostlink_bot_sid_' + role + '_' + accountKey;
     var activeSessionId = sessionStorage.getItem(sessionStorageKey) || null;
     var quickPrompts = role === 'finder'
       ? [
@@ -578,12 +638,7 @@
         history.push({ role: 'assistant', content: fullReply });
         saveHistory();
       } catch (err) {
-        if (err && err.name === 'AbortError') {
-          if (fullReply) {
-            history.push({ role: 'assistant', content: fullReply });
-            saveHistory();
-          }
-        } else {
+        if (!err || err.name !== 'AbortError') {
           var msg = (err && err.message) ? err.message : 'Unable to connect to AI assistant.';
           botEl.innerHTML = '<span style="color:#dc2626">' + api.escapeHtml(msg) + '</span>';
         }
@@ -603,9 +658,12 @@
     clearBtn.addEventListener('click', function () {
       if (activeAbort) activeAbort.abort();
       if (activeSessionId) {
+        var headers = { 'Content-Type': 'application/json' };
+        var tok = api.getToken && api.getToken();
+        if (tok) headers.Authorization = 'Bearer ' + tok;
         fetch(api.API_BASE + '/ai/session/end', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: headers,
           body: JSON.stringify({ session_id: activeSessionId })
         }).catch(function () {});
         activeSessionId = null;
@@ -741,6 +799,7 @@
     requestAnimationFrame(tick);
   }
 
+  api.onDataChanged(function () { refreshBadges(api.getSession()); });
   renderChrome();
   initChatbot();
   initFlowerSnow();

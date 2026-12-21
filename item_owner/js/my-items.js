@@ -19,14 +19,15 @@
 
   var noun = panel.itemKind === 'found' ? 'found item' : 'lost report';
   var closeStatus = panel.itemKind === 'found' ? 'returned' : 'recovered';
-  var closeLabel = panel.itemKind === 'found' ? 'Mark returned' : 'Mark recovered';
+  var closeLabel = panel.itemKind === 'found' ? 'Confirm handover' : 'Mark recovered';
   var isFinder = panel.itemKind === 'found';
   var colCount = isFinder ? 5 : 4;
 
   function statusPill(status) {
     var map = { active: 'pill-ok', matched: 'pill-warn', returned: 'pill-soft', recovered: 'pill-soft', removed: 'pill-warn' };
+    var labels = { active: 'Active', matched: 'Potential match', returned: 'Resolved', recovered: 'Recovered', removed: 'Deactivated' };
     return '<span class="pill ' + (map[status] || '') + '">' +
-      api.escapeHtml(String(status || 'active').replace(/_/g, ' ')) + '</span>';
+      api.escapeHtml(labels[status] || String(status || 'active').replace(/_/g, ' ')) + '</span>';
   }
 
   function rowHtml(item) {
@@ -102,7 +103,10 @@
     }
 
     if (action === 'close') {
-      if (!confirm(closeLabel + '? This will remove it from the public grid.')) return;
+      var confirmMessage = isFinder
+        ? 'Confirm the item has been handed over? A verified claim is required. This will remove it from the public grid.'
+        : closeLabel + '? This will remove it from the public grid.';
+      if (!confirm(confirmMessage)) return;
       var restore = ui.setBusy(button, 'Saving…');
       try {
         var res = await api.apiRequest(apiPath + '/' + id + '/status', {
@@ -132,5 +136,6 @@
     }
   });
 
+  api.onDataChanged(load);
   load();
 })(window);

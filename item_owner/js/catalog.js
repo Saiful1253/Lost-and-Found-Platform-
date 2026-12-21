@@ -9,6 +9,7 @@
 
   var PAGE_SIZE = 12;
   var SORTS = ['newest', 'oldest', 'date_desc', 'date_asc', 'title'];
+  var refreshQueued = false;
   var state = {
     search: '', category: '', location: '', date_from: '', date_to: '',
     sort: 'newest', offset: 0, loading: false, exhausted: false
@@ -27,8 +28,18 @@
   var sortSelect = document.getElementById('catalogSort');
   var clearBtn = document.getElementById('catalogClear');
   var postBtn = document.getElementById('catalogPostBtn');
+  var panelSwitchBtn = document.getElementById('catalogPanelSwitch');
 
   if (!grid) return;
+
+  if (panelSwitchBtn) {
+    var targetPort = panel.role === 'finder' ? '5502' : '5501';
+    var targetPanel = panel.role === 'finder' ? 'Item owner' : 'Finder';
+    panelSwitchBtn.href = location.protocol + '//' + (location.hostname || 'localhost') +
+      ':' + targetPort + '/index.html';
+    panelSwitchBtn.textContent = targetPanel + ' catalog';
+    panelSwitchBtn.setAttribute('aria-label', 'Switch to ' + targetPanel + ' catalog');
+  }
 
   var session = api.getSession();
 
@@ -53,8 +64,10 @@
       recovered: 'pill-soft',
       removed: 'pill-warn'
     };
-    var label = String(status || 'active').replace(/_/g, ' ');
-    return '<span class="pill ' + (map[status] || '') + '">' + api.escapeHtml(label) + '</span>';
+    var labels = { active: 'Unclaimed', matched: 'Claimed', returned: 'Returned', recovered: 'Recovered', removed: 'Removed' };
+    var label = labels[status] || String(status || 'active').replace(/_/g, ' ');
+    return '<span class="catalog-status ' + (map[status] || '') + '">' +
+      '<span aria-hidden="true">✓</span> ' + api.escapeHtml(label) + '</span>';
   }
 
   function cardHtml(item) {
@@ -69,27 +82,16 @@
 
     return '<article class="product-card" data-id="' + api.escapeHtml(item.id) + '" role="button" tabindex="0" ' +
       'aria-label="' + api.escapeHtml(item.title) + ' — view details">' +
-      '<div class="product-media">' + photo + '</div>' +
+      '<div class="product-media">' + photo + statusPill(item.status) + '</div>' +
       '<div class="product-body">' +
-        '<div class="product-meta">' +
-          '<span class="pill pill-soft">' + api.escapeHtml(item.category_name || 'Uncategorised') + '</span>' +
-          '<span>' + api.formatDate(item.date_found) + '</span>' +
-        '</div>' +
         '<h3>' + api.escapeHtml(item.title) + '</h3>' +
-        '<div class="product-foot">' + hint + statusPill(item.status) + '</div>' +
+        '<div class="catalog-item-meta">' +
+          '<span><span aria-hidden="true">▣</span> ' + api.escapeHtml(item.category_name || 'Uncategorised') + '</span>' +
+          '<span><span aria-hidden="true">▦</span> Found on ' + api.formatDate(item.date_found) + '</span>' +
+        '</div>' +
+        '<div class="catalog-view-details"><span aria-hidden="true">◉</span> ' + hint + '</div>' +
       '</div>' +
     '</article>';
-  }
-
-  function skeletons() {
-    var n = 1;
-    try {
-      var saved = sessionStorage.getItem('lostlink_catalog_skeletons');
-      if (saved !== null) n = Math.max(0, Math.min(6, parseInt(saved, 10) || 0));
-    } catch (_) {}
-    var html = '';
-    for (var i = 0; i < n; i += 1) html += '<div class="skeleton skeleton-card"></div>';
-    grid.innerHTML = html;
   }
 
   function openItem(id) {
@@ -123,6 +125,25 @@
     if (total === 0) { countEl.textContent = 'No found items match your filters yet.'; return; }
     countEl.textContent = total + (total === 1 ? ' found item' : ' found items') +
       (hasFilters() ? ' matching your filters' : ' reported by the community');
+  }
+
+  function cacheSignature() {
+    return JSON.stringify([state.search, state.category, state.location, state.date_from, state.date_to, state.sort]);
+  }
+
+  function renderItems(items, total, reset) {
+    if (reset) grid.innerHTML = '';
+    updateCount(total);
+    if (!items.length && reset) {
+      grid.innerHTML = ui.emptyState('Nothing found yet',
+        'Try a different search, area or date range, and check back soon.');
+    } else if (items.length) {
+      grid.insertAdjacentHTML('beforeend', items.map(cardHtml).join(''));
+      bindCards();
+    }
+    state.offset = reset ? items.length : state.offset + items.length;
+    state.exhausted = items.length < PAGE_SIZE;
+    if (moreWrap) moreWrap.classList.toggle('hidden', state.exhausted || !state.offset);
   }
 
   function readFilters() {
@@ -180,6 +201,8 @@
     try {
       var res = await api.apiRequest('/categories');
       var categories = (res && res.data) || [];
+      var selectedCategory = state.category || categorySelect.value;
+      while (categorySelect.options.length > 1) categorySelect.remove(1);
       categories.forEach(function (category) {
         var option = document.createElement('option');
         option.value = category.id;
@@ -187,15 +210,21 @@
         categorySelect.appendChild(option);
       });
 
-      if (state.category) {
+      if (selectedCategory) {
         var matched = categories.some(function (category) {
-          return String(category.id) === String(state.category);
+          return String(category.id) === String(selectedCategory);
         });
         if (matched) {
-          categorySelect.value = state.category;
+          state.category = selectedCategory;
+          categorySelect.value = selectedCategory;
         } else {
           state.category = '';
+          categorySelect.value = '';
+          syncUrl();
         }
+      } else {
+        state.category = '';
+        categorySelect.value = '';
       }
     } catch (error) {
       // Categories are optional; the grid still works without them.
@@ -204,19 +233,25 @@
   }
 
   async function load(reset) {
-    if (state.loading) return;
+    if (state.loading) {
+      if (reset) refreshQueued = true;
+      return;
+    }
     state.loading = true;
+    var requestOffset = state.offset;
+    var requestSignature = cacheSignature();
     if (reset) {
+      requestOffset = 0;
       state.offset = 0;
       state.exhausted = false;
       grid.innerHTML = '';
-      skeletons();
+      if (countEl) countEl.textContent = 'Loading found items…';
     }
     if (moreBtn) { moreBtn.disabled = true; moreBtn.textContent = 'Loading…'; }
 
     var params = new URLSearchParams();
     params.set('limit', PAGE_SIZE);
-    params.set('offset', state.offset);
+    params.set('offset', requestOffset);
     if (state.search) params.set('search', state.search);
     if (state.category) params.set('category_id', state.category);
     if (state.location) params.set('location', state.location);
@@ -226,27 +261,14 @@
 
     try {
       var res = await api.apiRequest('/items/found?' + params.toString());
-      var items = (res && res.data) || [];
-
-      if (reset) {
-        grid.innerHTML = '';
-        try { sessionStorage.setItem('lostlink_catalog_skeletons', String(Math.min(items.length, 6))); } catch (_) {}
+      if (requestSignature !== cacheSignature()) {
+        refreshQueued = true;
+        return;
       }
+      var items = (res && res.data) || [];
       var total = (res && res.meta && (res.meta.total != null ? res.meta.total : res.meta.count));
       if (total == null) total = items.length;
-      updateCount(total);
-
-      if (!items.length && reset) {
-        grid.innerHTML = ui.emptyState('Nothing found yet',
-          'Try a different search, area or date range, and check back soon.');
-      } else {
-        grid.insertAdjacentHTML('beforeend', items.map(cardHtml).join(''));
-        bindCards();
-      }
-
-      state.offset += items.length;
-      state.exhausted = items.length < PAGE_SIZE;
-      if (moreWrap) moreWrap.classList.toggle('hidden', state.exhausted || !state.offset);
+      renderItems(items, total, reset);
     } catch (error) {
       if (reset) {
         grid.innerHTML = '<div class="alert alert-error" style="grid-column:1/-1">' +
@@ -261,6 +283,10 @@
     } finally {
       state.loading = false;
       if (moreBtn) { moreBtn.disabled = false; moreBtn.textContent = 'Load more'; }
+      if (refreshQueued) {
+        refreshQueued = false;
+        load(true);
+      }
     }
   }
 
@@ -301,6 +327,9 @@
     moreBtn.addEventListener('click', function () { load(false); });
   }
 
+  api.onDataChanged(function () {
+    loadCategories().finally(function () { load(true); });
+  });
   applyUrlFilters();
   loadCategories();
   load(true);

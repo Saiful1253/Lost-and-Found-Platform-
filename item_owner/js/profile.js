@@ -27,6 +27,7 @@
   var confirmPassword = document.getElementById('confirmPassword');
   var passwordError = document.getElementById('passwordError');
   var passwordBtn = document.getElementById('passwordBtn');
+  var profileDirty = false;
 
   function paintAvatar(user) {
     if (user.avatar_url) {
@@ -44,6 +45,7 @@
     try {
       var res = await api.apiRequest('/users/profile');
       var user = res.data;
+      if (profileDirty) return;
       nameEl.value = user.full_name || '';
       emailEl.value = user.email || '';
       phoneEl.value = user.phone || '';
@@ -67,6 +69,7 @@
         body: { full_name: nameEl.value.trim(), phone: phoneEl.value.trim() }
       });
       api.updateStoredUser(res.data);
+      profileDirty = false;
       ui.toast(res.message || 'Profile updated.');
       ui.renderChrome();
       loadProfile();
@@ -75,6 +78,11 @@
     } finally {
       restore();
     }
+  });
+
+  profileForm.addEventListener('input', function () { profileDirty = true; });
+  api.onDataChanged(function () {
+    if (!profileDirty) loadProfile();
   });
 
   if (avatarBtn && avatarInput) {

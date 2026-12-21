@@ -85,5 +85,6 @@
     });
   }
 
+  api.onDataChanged(load);
   load();
 })(window);

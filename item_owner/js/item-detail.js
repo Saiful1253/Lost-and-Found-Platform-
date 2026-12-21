@@ -16,6 +16,12 @@
   var loadingEl = document.getElementById('detailLoading');
   var errorEl = document.getElementById('detailError');
   var item = null;
+  var locationRetryTimer = null;
+  var locationRenderVersion = 0;
+  var locationMap = null;
+  var locationMarker = null;
+  var locationTileLayer = null;
+  var verificationFormOpen = false;
 
   function escape(value) { return api.escapeHtml(value); }
 
@@ -87,90 +93,183 @@
     }
   }
 
-  async function renderCoordinates() {
+  function hideRenderedLocation() {
     var coordsEl = document.getElementById('detailCoords');
-    if (!coordsEl || (!item.is_own && !item.is_location_public)) return;
+    var mapWrap = document.getElementById('detailMapWrap');
+    var mapMessage = document.getElementById('detailMapMessage');
+    if (coordsEl) {
+      coordsEl.innerHTML = '';
+      coordsEl.classList.add('hidden');
+    }
+    if (mapWrap) mapWrap.classList.add('hidden');
+    if (mapMessage) {
+      mapMessage.textContent = '';
+      mapMessage.classList.add('hidden');
+    }
+    if (locationMap) {
+      locationMap.remove();
+      locationMap = null;
+      locationMarker = null;
+      locationTileLayer = null;
+    }
+  }
+
+  function showMapMessage(message) {
+    var mapMessage = document.getElementById('detailMapMessage');
+    if (!mapMessage) return;
+    mapMessage.textContent = message;
+    mapMessage.classList.remove('hidden');
+  }
+
+  function renderLocationMap(lat, lng) {
+    var mapEl = document.getElementById('detailMap');
+    var mapWrap = document.getElementById('detailMapWrap');
+    if (!mapEl || !mapWrap) return;
+    mapWrap.classList.remove('hidden');
+
+    if (!global.L) {
+      showMapMessage('The map library could not load. Use the OpenStreetMap link above.');
+      return;
+    }
+
+    if (!locationMap) {
+      locationMap = global.L.map(mapEl, { scrollWheelZoom: false }).setView([lat, lng], 16);
+      locationTileLayer = global.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap contributors'
+      });
+      locationTileLayer.on('tileerror', function () {
+        showMapMessage('OpenStreetMap tiles are temporarily unavailable. The exact coordinates remain available above.');
+      });
+      locationTileLayer.on('tileload', function () {
+        var mapMessage = document.getElementById('detailMapMessage');
+        if (mapMessage) mapMessage.classList.add('hidden');
+      });
+      locationTileLayer.addTo(locationMap);
+      locationMarker = global.L.marker([lat, lng]).addTo(locationMap);
+    } else {
+      locationMap.setView([lat, lng], 16);
+      locationMarker.setLatLng([lat, lng]);
+    }
+    global.setTimeout(function () { if (locationMap) locationMap.invalidateSize(); }, 100);
+  }
+
+  async function renderCoordinates() {
+    var renderVersion = ++locationRenderVersion;
+    var coordsEl = document.getElementById('detailCoords');
+    if (!coordsEl || (!item.is_own && !item.is_location_public)) {
+      hideRenderedLocation();
+      return;
+    }
 
     try {
       var res = await api.apiRequest('/items/found/' + encodeURIComponent(id) + '/location');
+      if (renderVersion !== locationRenderVersion || (!item.is_own && !item.is_location_public)) return;
       var loc = (res && res.data) || {};
+      if (loc.latitude == null || loc.longitude == null) {
+        hideRenderedLocation();
+        return;
+      }
       var lat = Number(loc.latitude);
       var lng = Number(loc.longitude);
-      if (!isFinite(lat) || !isFinite(lng)) return;
+      if (!isFinite(lat) || !isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+        hideRenderedLocation();
+        return;
+      }
 
       var osm = 'https://www.openstreetmap.org/?mlat=' + lat + '&mlon=' + lng +
         '#map=17/' + lat + '/' + lng;
       coordsEl.innerHTML = 'Exact pin: <strong>' + lat.toFixed(5) + ', ' + lng.toFixed(5) + '</strong> · ' +
         '<a href="' + escape(osm) + '" target="_blank" rel="noopener">Open in OpenStreetMap</a>';
       coordsEl.classList.remove('hidden');
+      renderLocationMap(lat, lng);
     } catch (error) {
-      // Coordinates are optional; keep the line hidden when unavailable.
-      coordsEl.classList.add('hidden');
+      if (renderVersion === locationRenderVersion) hideRenderedLocation();
     }
   }
 
-  function renderLocationRequest() {
-    var requestBtn = document.getElementById('requestLocationBtn');
-    if (!requestBtn) return;
+  function renderVerificationState() {
+    var requestBtn = document.getElementById('verificationRequestBtn');
+    var requestForm = document.getElementById('verificationForm');
+    var note = document.getElementById('verificationNote');
+    if (!requestBtn || !requestForm || !note) return;
+    if (locationRetryTimer) {
+      clearInterval(locationRetryTimer);
+      locationRetryTimer = null;
+    }
 
-    var requestState = item.location_request_status;
-    if (item.is_own || item.is_location_public || requestState === 'approved') {
+    requestBtn.classList.toggle('hidden', verificationFormOpen);
+    requestBtn.disabled = false;
+    requestForm.classList.toggle('hidden', !verificationFormOpen);
+    note.classList.add('hidden');
+    if (item.is_own || session.user.role !== 'item_owner') {
+      verificationFormOpen = false;
       requestBtn.classList.add('hidden');
-    } else if (requestState === 'pending') {
-      requestBtn.disabled = true;
-      requestBtn.textContent = 'Location request pending';
-    } else if (requestState === 'rejected') {
-      requestBtn.disabled = true;
-      requestBtn.textContent = 'Location request declined';
-    }
-  }
-
-  function renderClaimState(claimState, isFresh) {
-    var claimBtn = document.getElementById('claimBtn');
-    var claimForm = document.getElementById('claimForm');
-    var claimNote = document.getElementById('claimNote');
-
-    if (item.is_own || claimState) {
-      if (claimBtn) claimBtn.classList.add('hidden');
-      if (claimForm) claimForm.classList.add('hidden');
+      requestForm.classList.add('hidden');
+      return;
     }
 
-    if (!claimState) return;
-
-    var messages = {
-      pending: ['pill-warn', 'pending review', 'Your claim is waiting for the finder or an admin to review it.'],
-      verified: ['pill-ok', 'verified', 'Your claim was verified. Coordinate the handover through notifications.'],
-      rejected: ['pill-warn', 'rejected', 'Your claim was rejected. Open a dispute if you believe this is wrong.'],
-      disputed: ['pill-warn', 'under dispute', 'Your claim is under dispute review by an admin.']
-    };
-    var detail = messages[claimState];
-    if (!detail) return;
-
-    var title = isFresh ? '<strong>Claim submitted.</strong> ' : '';
-    setNote(claimNote, detail[0], detail[1], title + detail[2]);
-  }
-
-  function renderChatState(chatState) {
-    var chatBtn = document.getElementById('chatBtn');
-    var chatNote = document.getElementById('chatNote');
-
-    if (chatBtn) {
-      if (chatState === 'pending' || chatState === 'approved' || chatState === 'rejected') {
-        chatBtn.classList.add('hidden');
-      }
+    var claimState = item.my_claim_status;
+    var chatState = item.chat_permission_status;
+    var locationState = item.location_request_status;
+    if (claimState === 'pending' || chatState === 'pending' || locationState === 'pending') {
+      verificationFormOpen = false;
+      requestBtn.classList.add('hidden');
+      requestForm.classList.add('hidden');
+      setNote(note, 'pill-warn', 'Admin review pending',
+        'Your ownership evidence, chat request, and location request are being reviewed together.');
+      return;
     }
-    if (!chatNote || !chatState) return;
+    if (claimState === 'verified') {
+      verificationFormOpen = false;
+      requestBtn.classList.add('hidden');
+      requestForm.classList.add('hidden');
+      var convo = item.chat_conversation_id
+        ? ' <a href="chat.html?conversation=' + encodeURIComponent(item.chat_conversation_id) + '">Open approved chat</a>.'
+        : '';
+      setNote(note, 'pill-ok', 'Ownership verified',
+        'Admin verified your claim and approved the combined access request.' + convo);
+      return;
+    }
+    if (claimState === 'rejected' || claimState === 'disputed') {
+      verificationFormOpen = false;
+      requestBtn.classList.add('hidden');
+      requestForm.classList.add('hidden');
+      setNote(note, 'pill-warn', claimState === 'disputed' ? 'Under dispute' : 'Request declined',
+        claimState === 'disputed'
+          ? 'Your ownership request is under Admin dispute review.'
+          : 'Admin declined this ownership verification request.');
+      return;
+    }
 
-    if (chatState === 'pending') {
-      setNote(chatNote, 'pill-warn', 'chat pending',
-        'An admin is reviewing your chat request. You’ll get a notification when it is decided.');
-    } else if (chatState === 'approved') {
-      var convo = item.chat_conversation_id ? (' <a href="chat.html?conversation=' + encodeURIComponent(item.chat_conversation_id) + '">Open chat</a>.') : ' <a href="chat.html">Open chat</a>.';
-      setNote(chatNote, 'pill-ok', 'chat approved',
-        'An admin approved this chat.' + convo);
-    } else if (chatState === 'rejected') {
-      setNote(chatNote, 'pill-warn', 'chat declined',
-        'An admin declined the chat request for this item.');
+    requestBtn.textContent = item.chat_permission_status === 'approved' &&
+      (item.is_location_public || locationState === 'approved')
+      ? 'Submit ownership proof'
+      : 'Claim & request access';
+
+    if (locationState === 'rejected' || locationState === 'expired') {
+      var retryAt = item.location_request_retry_at
+        ? new Date(item.location_request_retry_at).getTime()
+        : 0;
+      var updateRetryButton = function () {
+        var remaining = Math.ceil((retryAt - Date.now()) / 1000);
+        if (remaining > 0) {
+          requestBtn.disabled = true;
+          requestBtn.textContent = 'Request again in ' + remaining + 's';
+        } else {
+          requestBtn.disabled = false;
+          requestBtn.textContent = item.chat_permission_status === 'approved' &&
+            (item.is_location_public || locationState === 'approved')
+            ? 'Submit ownership proof'
+            : 'Claim & request access';
+          if (locationRetryTimer) {
+            clearInterval(locationRetryTimer);
+            locationRetryTimer = null;
+          }
+        }
+      };
+      updateRetryButton();
+      if (retryAt > Date.now()) locationRetryTimer = setInterval(updateRetryButton, 1000);
     }
   }
 
@@ -188,8 +287,7 @@
 
     renderLocation();
     renderPhotos(item.photos, item.primary_photo_url);
-    renderLocationRequest();
-    renderClaimState(item.my_claim_status, false);
+    renderVerificationState();
 
     var isOwner = session.user && session.user.role === 'item_owner';
 
@@ -197,16 +295,10 @@
     // own listing is also pointless. Hide the controls instead of letting the
     // request fail server-side.
     if (!isOwner || item.is_own) {
-      ['requestLocationBtn', 'chatBtn', 'claimBtn', 'reportBtn'].forEach(function (controlId) {
+      ['verificationRequestBtn', 'reportBtn'].forEach(function (controlId) {
         var el = document.getElementById(controlId);
         if (el) el.classList.add('hidden');
       });
-    }
-
-    if (isOwner && !item.is_own) {
-      var chatBtn = document.getElementById('chatBtn');
-      if (chatBtn) chatBtn.classList.remove('hidden');
-      renderChatState(item.chat_permission_status);
     }
 
     renderCoordinates();
@@ -236,85 +328,57 @@
     }
   }
 
-  /* -------- Request exact location -------- */
-  var requestBtn = document.getElementById('requestLocationBtn');
-  if (requestBtn) {
-    requestBtn.addEventListener('click', async function () {
-      var reason = prompt('Why do you need the exact location? (optional)') || '';
-      var restore = ui.setBusy(requestBtn, 'Requesting…');
-      try {
-        var res = await api.apiRequest('/items/' + encodeURIComponent(id) + '/request-location', {
-          method: 'POST',
-          body: { reason: reason }
-        });
-        ui.toast(res.message || 'Location request submitted.');
-        requestBtn.disabled = true;
-        requestBtn.textContent = 'Location request pending';
-      } catch (error) {
-        ui.toast(error.message, true);
-        restore();
-      }
-    });
-  }
-
-  /* -------- Request chat (item owners only) -------- */
-  var chatBtn = document.getElementById('chatBtn');
-  if (chatBtn) {
-    chatBtn.addEventListener('click', async function () {
-      var restore = ui.setBusy(chatBtn, 'Requesting…');
-      try {
-        var res = await api.apiRequest('/chat/permissions', {
-          method: 'POST',
-          body: { found_item_id: Number(id) }
-        });
-        ui.toast(res.message || 'Chat request submitted for admin approval.');
-        renderChatState('pending');
-      } catch (error) {
-        if (/already requested/i.test(error.message)) {
-          renderChatState('pending');
-        } else {
-          ui.toast(error.message, true);
-        }
-      } finally {
-        restore();
-      }
-    });
-  }
-
-  /* -------- Submit claim -------- */
-  var claimBtn = document.getElementById('claimBtn');
-  var claimForm = document.getElementById('claimForm');
-  if (claimBtn && claimForm) {
-    claimBtn.addEventListener('click', function () {
-      claimForm.classList.toggle('hidden');
-      var statement = document.getElementById('claimStatement');
+  /* -------- Combined ownership verification request -------- */
+  var verificationBtn = document.getElementById('verificationRequestBtn');
+  var verificationForm = document.getElementById('verificationForm');
+  if (verificationBtn && verificationForm) {
+    verificationBtn.addEventListener('click', function () {
+      verificationFormOpen = true;
+      renderVerificationState();
+      var statement = document.getElementById('verificationStatement');
       if (statement) statement.focus();
     });
 
-    claimForm.addEventListener('submit', async function (event) {
+    verificationForm.addEventListener('submit', async function (event) {
       event.preventDefault();
-      var statement = validate.text(document.getElementById('claimStatement').value);
+      var statement = validate.text(document.getElementById('verificationStatement').value);
+      var reason = validate.text(document.getElementById('verificationReason').value);
+      var proofInput = document.getElementById('verificationProof');
       if (statement.length < 15) {
-        return validate.showError('claimError', 'Describe the item in at least 15 characters so the finder can verify you.');
+        return validate.showError('verificationError', 'Describe unique ownership details in at least 15 characters.');
       }
-      var button = document.getElementById('claimSubmitBtn');
+      if (!proofInput.files || !proofInput.files.length) {
+        return validate.showError('verificationError', 'Upload an ownership evidence file before submitting.');
+      }
+      if (!reason) {
+        return validate.showError('verificationError', 'Explain why you need chat and location access.');
+      }
+
+      var formData = new FormData();
+      formData.append('statement', statement);
+      formData.append('reason', reason);
+      formData.append('proof_description', document.getElementById('verificationProofDescription').value.trim());
+      formData.append('proof', proofInput.files[0]);
+      var button = document.getElementById('verificationSubmitBtn');
       var restore = ui.setBusy(button, 'Submitting…');
       try {
-        var res = await api.apiRequest('/claims', {
+        var res = await api.apiRequest('/items/found/' + encodeURIComponent(id) + '/verification-request', {
           method: 'POST',
-          body: { found_item_id: Number(id), statement: statement }
+          body: formData
         });
-        ui.toast(res.message || 'Claim submitted.');
-        claimForm.reset();
-        claimForm.classList.add('hidden');
-        renderClaimState('pending', true);
+        ui.toast(res.message || 'Combined request submitted for Admin review.');
+        verificationFormOpen = false;
+        item.my_claim_status = 'pending';
+        item.chat_permission_status = item.chat_permission_status === 'approved' ? 'approved' : 'pending';
+        item.location_request_status = item.is_location_public || item.location_request_status === 'approved'
+          ? 'approved'
+          : 'pending';
+        item.location_request_retry_at = null;
+        verificationForm.reset();
+        verificationForm.classList.add('hidden');
+        renderVerificationState();
       } catch (error) {
-        if (/already submitted/i.test(error.message)) {
-          renderClaimState('pending', true);
-        } else {
-          validate.showError('claimError', error.message);
-        }
-      } finally {
+        validate.showError('verificationError', error.message);
         restore();
       }
     });
@@ -351,5 +415,6 @@
     });
   }
 
+  api.onDataChanged(load);
   load();
 })(window);
