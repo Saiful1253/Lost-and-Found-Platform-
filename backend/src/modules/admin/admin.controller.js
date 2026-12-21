@@ -611,9 +611,27 @@ const updateLostReportAdminStatus = updateAdminListingStatus('lost_reports', 'Lo
 const deleteAdminListing = (table, entityName) => async (req, res, next) => {
   try {
     const id = parsePositiveInteger(req.params.id, `${entityName} id`);
-    const result = await query(`DELETE FROM ${table} WHERE id = $1 RETURNING id`, [id]);
-    if (result.rowCount === 0) return next(new AppError(`${entityName} not found`, 404));
-    return sendSuccess(res, { message: `${entityName} deleted`, data: result.rows[0] });
+    const entityType = table === 'found_items' ? 'found_item' : 'lost_report';
+    const updated = await withTransaction(async (client) => {
+      const current = await client.query(`SELECT status FROM ${table} WHERE id = $1 FOR UPDATE`, [id]);
+      if (current.rowCount === 0) throw new AppError(`${entityName} not found`, 404);
+      const result = await client.query(
+        `UPDATE ${table} SET status = 'archived', updated_at = now()
+         WHERE id = $1 RETURNING id, status, updated_at`,
+        [id]
+      );
+      await client.query(
+        `INSERT INTO audit_logs (admin_id, action, entity_type, entity_id, details)
+         VALUES ($1, $2, $3, $4, $5)`,
+        [req.user.id, `${entityType}_archived`, entityType, id,
+          JSON.stringify({ previous_status: current.rows[0].status })]
+      );
+      return result.rows[0];
+    });
+    return sendSuccess(res, {
+      message: `${entityName} archived. Records and overview history were kept.`,
+      data: updated
+    });
   } catch (error) {
     next(error);
   }
