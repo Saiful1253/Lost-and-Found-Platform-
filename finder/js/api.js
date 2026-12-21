@@ -59,10 +59,19 @@
   function clearApiCache(user) {
     var identity = cacheIdentity(user);
     var cachePrefix = API_CACHE_PREFIX + encodeURIComponent(identity) + '_';
+    // Mark entries stale (keep for instant stale-while-revalidate) instead of deleting.
     apiCacheGenerations[identity] = cacheGeneration(identity) + 1;
     for (var index = localStorage.length - 1; index >= 0; index -= 1) {
       var key = localStorage.key(index);
-      if (key && key.indexOf(cachePrefix) === 0) localStorage.removeItem(key);
+      if (key && key.indexOf(cachePrefix) === 0) {
+        var cached = safeParse(localStorage.getItem(key), null);
+        if (cached && typeof cached === 'object') {
+          cached.savedAt = 0;
+          try { localStorage.setItem(key, JSON.stringify(cached)); } catch (e) { localStorage.removeItem(key); }
+        } else {
+          localStorage.removeItem(key);
+        }
+      }
     }
   }
 
@@ -70,11 +79,14 @@
     var stored = localStorage.getItem(key);
     if (!stored) return null;
     var cached = safeParse(stored, null);
-    var age = cached && typeof cached.savedAt === 'number' ? Date.now() - cached.savedAt : -1;
-    if (!cached || age < 0 || age > API_CACHE_MAX_AGE_MS ||
-        !Object.prototype.hasOwnProperty.call(cached, 'payload')) {
+    if (!cached || !Object.prototype.hasOwnProperty.call(cached, 'payload')) {
       localStorage.removeItem(key);
       return null;
+    }
+    var age = typeof cached.savedAt === 'number' ? Date.now() - cached.savedAt : -1;
+    if (age < 0 || age > API_CACHE_MAX_AGE_MS) {
+      // Stale: serve immediately but force a background refresh.
+      cached.stale = true;
     }
     return cached;
   }
@@ -97,13 +109,15 @@
       var key = localStorage.key(index);
       if (!key || key.indexOf(cachePrefix) !== 0) continue;
       var cached = safeParse(localStorage.getItem(key), null);
-      if (!cached || typeof cached.savedAt !== 'number' ||
-          now - cached.savedAt > API_CACHE_MAX_AGE_MS) {
+      if (!cached || typeof cached.savedAt !== 'number' || !Object.prototype.hasOwnProperty.call(cached, 'payload')) {
         localStorage.removeItem(key);
       } else {
-        entries.push({ key: key, savedAt: cached.savedAt });
+        var age = now - cached.savedAt;
+        // Keep stale (savedAt===0) entries so stale-while-revalidate works, but cap by count.
+        entries.push({ key: key, savedAt: cached.savedAt, age: age });
       }
     }
+    // Drop very old non-stale overflow, but prefer keeping freshest; remove oldest first.
     entries.sort(function (a, b) { return a.savedAt - b.savedAt; });
     while (entries.length > API_CACHE_MAX_ENTRIES) {
       localStorage.removeItem(entries.shift().key);
@@ -199,6 +213,7 @@
     options = options || {};
     var headers = Object.assign({}, options.headers || {});
     var body = options.body;
+    var method = String(options.method || 'GET').toUpperCase();
 
     if (body && !(body instanceof FormData) && typeof body !== 'string') {
       headers['Content-Type'] = 'application/json';
@@ -211,14 +226,18 @@
     var response;
     var timedOut = false;
     var requestController = new AbortController();
-    var requestTimer = global.setTimeout(function () {
+    // No hard abort timeout for normal GET reads: slow DB/cold start should not
+    // erase already-rendered cached UI. Keep a guard for mutations/explicit abort.
+    var shouldTimeout = method !== 'GET' || options.timeoutMs;
+    var timeoutMs = options.timeoutMs || (method === 'GET' ? 60000 : API_REQUEST_TIMEOUT_MS);
+    var requestTimer = shouldTimeout ? global.setTimeout(function () {
       timedOut = true;
       requestController.abort();
-    }, API_REQUEST_TIMEOUT_MS);
+    }, timeoutMs) : null;
     var payload = null;
     try {
       response = await fetch(API_BASE + path, {
-        method: options.method || 'GET',
+        method: method,
         headers: headers,
         body: body,
         signal: requestController.signal
@@ -230,11 +249,13 @@
       }
     } catch (networkError) {
       if (timedOut) {
-        throw new Error('The LostLink API did not respond within 20 seconds. Check that the backend and database are running.');
+        throw new Error(method === 'GET'
+          ? 'Loading is taking longer than expected. Showing saved data if available; check backend/database.'
+          : 'The LostLink API did not respond in time. Check that the backend and database are running.');
       }
       throw new Error('Cannot reach the LostLink API. Make sure the backend is running on port 5000.');
     } finally {
-      global.clearTimeout(requestTimer);
+      if (requestTimer) global.clearTimeout(requestTimer);
     }
 
     if (response.status === 401 && !options.allow401) {
@@ -610,6 +631,12 @@
     };
   }
 
+  function getCachedPayload(path) {
+    var key = apiCacheKey(path, getUser());
+    var cached = readApiCache(key);
+    return cached ? cached.payload : null;
+  }
+
   global.LLApi = {
     API_ORIGIN: API_ORIGIN,
     API_BASE: API_BASE,
@@ -628,6 +655,7 @@
     currentPage: currentPage,
     redirectToSignIn: redirectToSignIn,
     apiRequest: apiRequest,
+    getCachedPayload: getCachedPayload,
     isLocationSharing: isLocationSharing,
     shouldAutoStartLocationSharing: shouldAutoStartLocationSharing,
     startLocationSharing: startLocationSharing,
