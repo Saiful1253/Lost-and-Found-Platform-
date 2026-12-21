@@ -36,7 +36,7 @@
           <p class="topbar-sub">Items reported by finders, with contact and claim status.</p>
         </div>
         <div class="topbar-right">
-          <span class="status-pill" id="apiStatus">Loading...</span>
+          <span class="status-pill" id="apiStatus" hidden></span>
           <span id="adminName" style="font-weight:600;font-size:0.9rem;">Admin</span>
           <button class="btn btn-sm btn-outline" onclick="loadPageData()">Refresh</button>
         </div>
@@ -44,20 +44,54 @@
       <div class="page-body">
         <div class="card">
           <div class="card-header">
-            <div><h3>Found Items (Finder Posts)</h3><p class="muted">See who found what, where, and how many claims were made.</p></div>
-            <input id="foundSearch" class="input-select" placeholder="Search title/description/finder" oninput="renderFoundItems()" />
+            <div><h3>Found Items (Finder Posts)</h3><p class="muted">See finder posts, review claims, and mark items claimed or unclaimed for the public catalog.</p></div>
+          </div>
+          <div class="filters admin-list-filters">
+            <input id="foundSearch" class="input-select filter-search" type="search" placeholder="Search item, finder, email, phone, or location" aria-label="Search found items" />
+            <select id="foundCategory" class="input-select" aria-label="Filter by category"><option value="">All categories</option></select>
+            <select id="foundStatus" class="input-select" aria-label="Filter by status">
+              <option value="">All statuses</option>
+              <option value="active">Unclaimed</option>
+              <option value="draft">Pending</option>
+              <option value="matched">Claimed</option>
+              <option value="returned">Resolved</option>
+              <option value="archived">Closed</option>
+              <option value="removed">Deactivated</option>
+            </select>
+            <label class="date-filter">Found from <input id="foundDateFrom" class="input-select" type="date" /></label>
+            <label class="date-filter">Found to <input id="foundDateTo" class="input-select" type="date" /></label>
+            <label class="date-filter">Claims min <input id="foundClaimsMin" class="input-select" type="number" min="0" step="1" placeholder="Any" /></label>
+            <label class="date-filter">Claims max <input id="foundClaimsMax" class="input-select" type="number" min="0" step="1" placeholder="Any" /></label>
+            <select id="foundPageSize" class="input-select" aria-label="Rows per page">
+              <option value="25">25 per page</option><option value="50">50 per page</option><option value="100">100 per page</option>
+            </select>
+            <button type="button" class="btn btn-sm btn-outline" id="foundExport">Export CSV</button>
           </div>
           <div class="table-wrap">
-            <table>
-              <thead><tr><th>ID</th><th>Item</th><th>Category</th><th>Finder</th><th>Contact</th><th>Date Found</th><th>Location</th><th>Claims</th><th>Status</th></tr></thead>
-              <tbody id="foundTableBody"><tr><td colspan="9">Loading...</td></tr></tbody>
+            <table class="admin-data-table">
+              <thead><tr><th>Found Item ID</th><th>Item</th><th>Category</th><th>Finder Name</th><th>Email</th><th>Phone</th><th>Date Found</th><th>Found Location</th><th>Description</th><th>Claims Count</th><th>Status</th><th>Created At</th><th>Actions</th></tr></thead>
+              <tbody id="foundTableBody"><tr><td colspan="13">Loading found items…</td></tr></tbody>
             </table>
+          </div>
+          <div class="pagination">
+            <span id="foundPageInfo" class="muted small" aria-live="polite">Loading found items…</span>
+            <div class="pagination-actions">
+              <button type="button" class="btn btn-sm btn-outline" id="foundPrevious">Previous</button>
+              <button type="button" class="btn btn-sm btn-outline" id="foundNext">Next</button>
+            </div>
           </div>
         </div>
       </div>
     </div>
   </div>
   <div class="toast" id="toast"></div>
+  <dialog class="detail-dialog" id="foundDetailsDialog" aria-labelledby="foundDetailsTitle">
+    <div class="detail-dialog-header">
+      <h3 id="foundDetailsTitle">Found Item Details</h3>
+      <button type="button" class="btn btn-sm btn-outline" data-close-dialog>Close</button>
+    </div>
+    <div id="foundDetailsContent" class="detail-dialog-content"></div>
+  </dialog>
   <script src="./js/api.js"></script>
   <script src="./js/admin-common.js"></script>
   <script src="./js/found-items.js"></script>

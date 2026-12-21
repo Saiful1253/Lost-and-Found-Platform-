@@ -36,7 +36,7 @@
           <p class="topbar-sub">All registered finders, item owners, and admins with activity counts.</p>
         </div>
         <div class="topbar-right">
-          <span class="status-pill" id="apiStatus">Loading...</span>
+          <span class="status-pill" id="apiStatus" hidden></span>
           <span id="adminName" style="font-weight:600;font-size:0.9rem;">Admin</span>
           <button class="btn btn-sm btn-outline" onclick="loadPageData()">Refresh</button>
         </div>
@@ -58,7 +58,7 @@
           <div class="table-wrap">
             <table>
               <thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Phone</th><th>Role</th><th>Verified</th><th>Active</th><th>Found</th><th>Lost</th><th>Claims</th><th>Joined</th></tr></thead>
-              <tbody id="usersTableBody"><tr><td colspan="11">Loading...</td></tr></tbody>
+              <tbody id="usersTableBody"></tbody>
             </table>
           </div>
         </div>

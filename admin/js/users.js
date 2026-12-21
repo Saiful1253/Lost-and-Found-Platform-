@@ -1,6 +1,7 @@
 if (!requireAdminAuth()) { /* redirected to login */ } else {
 let allUsers = [];
 async function loadPageData(){ setApiStatus('Loading...'); try { const res = await apiRequest('/admin/users?limit=300'); allUsers = res.data||[]; renderUsers(); setApiStatus('API Connected'); } catch(e){ setApiStatus('API Error', true); showToast(e.message,true); } }
+onAdminDataChanged(loadPageData);
 function renderUsers(){
   const role = document.getElementById('userRoleFilter').value;
   const q = (document.getElementById('userSearch').value||'').toLowerCase().trim();

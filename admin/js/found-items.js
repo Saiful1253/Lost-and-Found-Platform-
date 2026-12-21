@@ -1,21 +1,337 @@
-if (!requireAdminAuth()) { /* redirected to login */ } else {
-let rowsData = [];
-async function loadPageData(){ setApiStatus('Loading...'); try { const res = await apiRequest('/admin/found-items?limit=300'); rowsData = res.data||[]; renderFoundItems(); setApiStatus('API Connected'); } catch(e){ setApiStatus('API Error', true); showToast(e.message,true); } }
-function renderFoundItems(){
-  const q = (document.getElementById('foundSearch').value||'').toLowerCase().trim();
-  const rows = rowsData.filter(i => !q || `${i.title} ${i.description||''} ${i.finder_name||''} ${i.finder_email||''}`.toLowerCase().includes(q));
-  const body = document.getElementById('foundTableBody');
-  if (!rows.length){ body.innerHTML = '<tr><td colspan="9">No found items.</td></tr>'; return; }
-  body.innerHTML = rows.map(i => `<tr>
-    <td>#${i.id}</td>
-    <td class="item-desc"><div class="cell-main">${esc(i.title)}</div><div class="muted small">${detailText(i.description)}</div></td>
-    <td>${esc(i.category_name||'-')}</td>
-    <td>${userCell(i.finder_name,i.finder_email)}</td>
-    <td class="muted small">${esc(i.finder_phone||'-')}</td>
-    <td>${fmtDateOnly(i.date_found)}</td>
-    <td class="muted small">${esc(i.location_text||'-')}${i.is_location_public ? '' : ' <span class="pill">hidden</span>'}</td>
-    <td>${i.claims_count}</td><td>${pill(i.status)}</td>
-  </tr>`).join('');
-}
-loadPageData();
+if (!requireAdminAuth()) {
+  /* redirected to login */
+} else {
+  const tbody = document.getElementById('foundTableBody');
+  const search = document.getElementById('foundSearch');
+  const category = document.getElementById('foundCategory');
+  const status = document.getElementById('foundStatus');
+  const dateFrom = document.getElementById('foundDateFrom');
+  const dateTo = document.getElementById('foundDateTo');
+  const claimsMin = document.getElementById('foundClaimsMin');
+  const claimsMax = document.getElementById('foundClaimsMax');
+  const pageSize = document.getElementById('foundPageSize');
+  const pageInfo = document.getElementById('foundPageInfo');
+  const previous = document.getElementById('foundPrevious');
+  const next = document.getElementById('foundNext');
+  const exportButton = document.getElementById('foundExport');
+  const detailsDialog = document.getElementById('foundDetailsDialog');
+  const detailsContent = document.getElementById('foundDetailsContent');
+  let rowsData = [];
+  let offset = 0;
+  let total = 0;
+  let loadVersion = 0;
+  let searchTimer;
+
+  function getFilters(limit, pageOffset) {
+    const params = new URLSearchParams();
+    const values = {
+      search: search.value.trim(),
+      category_id: category.value,
+      status: status.value,
+      date_from: dateFrom.value,
+      date_to: dateTo.value,
+      claims_min: claimsMin.value,
+      claims_max: claimsMax.value
+    };
+    Object.keys(values).forEach((key) => {
+      if (values[key] !== '') params.set(key, values[key]);
+    });
+    params.set('limit', String(limit || Number(pageSize.value)));
+    params.set('offset', String(pageOffset === undefined ? offset : pageOffset));
+    return params;
+  }
+
+  function statusBadge(value) {
+    const labels = {
+      active: 'Unclaimed',
+      draft: 'Pending',
+      matched: 'Claimed',
+      returned: 'Resolved',
+      archived: 'Closed',
+      removed: 'Deactivated'
+    };
+    const cls = ['active', 'matched', 'returned'].includes(value) ? 'pill-ok'
+      : ['removed', 'draft'].includes(value) ? 'pill-warn' : '';
+    return `<span class="pill ${cls}">${esc(labels[value] || value || '-')}</span>`;
+  }
+
+  function mediaUrl(url) {
+    if (!url) return '';
+    if (/^https?:\/\//i.test(url)) return url;
+    if (url.charAt(0) === '/') return `http://localhost:5000${url}`;
+    return '';
+  }
+
+  function itemCell(item) {
+    const image = mediaUrl(item.primary_photo_url);
+    const thumbnail = image
+      ? `<img class="admin-item-thumb" src="${esc(image)}" alt="">`
+      : '<span class="admin-item-thumb" aria-hidden="true"></span>';
+    return `<div class="admin-item-cell">${thumbnail}<span class="cell-main">${esc(item.title)}</span></div>`;
+  }
+
+  function rowHtml(item) {
+    const claimStatusAction = ['active', 'matched'].includes(item.status)
+      ? `<button type="button" class="btn btn-sm btn-outline" data-action="claim-status" data-status="${item.status === 'matched' ? 'active' : 'matched'}" data-id="${item.id}">Mark ${item.status === 'matched' ? 'unclaimed' : 'claimed'}</button>`
+      : '';
+    const canDeactivate = !['returned'].includes(item.status);
+    const action = item.status === 'removed' || item.status === 'archived'
+      ? `<button type="button" class="btn btn-sm btn-outline" data-action="activate" data-id="${item.id}">Reactivate</button>`
+      : canDeactivate
+        ? `<button type="button" class="btn btn-sm btn-outline" data-action="deactivate" data-id="${item.id}">Deactivate</button>`
+        : '';
+    return `<tr>
+      <td>#${item.id}</td>
+      <td>${itemCell(item)}</td>
+      <td>${esc(item.category_name || 'Uncategorised')}</td>
+      <td>${esc(item.finder_name || '-')}</td>
+      <td>${esc(item.finder_email || '-')}</td>
+      <td>${esc(item.finder_phone || '-')}</td>
+      <td>${esc(fmtDateOnly(item.date_found))}</td>
+      <td class="admin-location">${esc(item.location_text || '-')}</td>
+      <td class="admin-description">${detailText(item.description)}</td>
+      <td>${Number(item.claims_count) || 0}</td>
+      <td>${statusBadge(item.status)}</td>
+      <td>${esc(fmtDate(item.created_at))}</td>
+      <td><div class="actions-cell">
+        <button type="button" class="btn btn-sm btn-outline" data-action="view" data-id="${item.id}">View Details</button>
+        <button type="button" class="btn btn-sm btn-outline" data-action="claims" data-id="${item.id}">View Claims</button>
+        ${claimStatusAction}
+        ${action}
+        <button type="button" class="btn btn-sm btn-danger" data-action="delete" data-id="${item.id}">Delete</button>
+      </div></td>
+    </tr>`;
+  }
+
+  function updatePagination() {
+    const first = total === 0 ? 0 : offset + 1;
+    const last = Math.min(offset + rowsData.length, total);
+    pageInfo.textContent = total ? `Showing ${first}–${last} of ${total} found items` : 'No found items match these filters.';
+    previous.disabled = offset === 0;
+    next.disabled = offset + rowsData.length >= total;
+  }
+
+  function renderFoundItems() {
+    tbody.innerHTML = rowsData.length
+      ? rowsData.map(rowHtml).join('')
+      : '<tr><td colspan="13">No found items match these filters.</td></tr>';
+    updatePagination();
+  }
+
+  async function loadPageData() {
+    const version = ++loadVersion;
+    setApiStatus('Loading...');
+    tbody.innerHTML = '<tr><td colspan="13">Loading found items…</td></tr>';
+    pageInfo.textContent = 'Loading found items…';
+    try {
+      const params = getFilters();
+      const response = await apiRequest(`/admin/found-items?${params.toString()}`);
+      if (version !== loadVersion) return;
+      rowsData = response.data || [];
+      total = Number(response.meta && response.meta.total) || 0;
+      renderFoundItems();
+      setApiStatus('API Connected');
+    } catch (error) {
+      if (version !== loadVersion) return;
+      rowsData = [];
+      total = 0;
+      tbody.innerHTML = `<tr><td colspan="13">${esc(error.message || 'Could not load found items.')}</td></tr>`;
+      updatePagination();
+      setApiStatus('API Error', true);
+      showToast(error.message || 'Could not load found items.', true);
+    }
+  }
+  window.loadPageData = loadPageData;
+  onAdminDataChanged(loadPageData);
+
+  async function loadCategories() {
+    try {
+      const response = await apiRequest('/admin/categories');
+      category.innerHTML = '<option value="">All categories</option>' +
+        (response.data || []).map((value) => `<option value="${esc(value.id)}">${esc(value.name)}</option>`).join('');
+    } catch (error) {
+      showToast(`Could not load categories: ${error.message}`, true);
+    }
+  }
+
+  function detailField(label, value) {
+    const displayValue = value === null || value === undefined || value === '' ? '-' : value;
+    return `<div class="detail-field"><dt>${esc(label)}</dt><dd>${esc(displayValue)}</dd></div>`;
+  }
+
+  async function viewDetails(id) {
+    try {
+      const response = await apiRequest(`/admin/found-items/${encodeURIComponent(id)}`);
+      const item = response.data;
+      const photos = Array.isArray(item.photos) ? item.photos : [];
+      detailsContent.innerHTML =
+        `<div class="detail-photos">${photos.map((photo) => {
+          const src = mediaUrl(photo.photo_url);
+          return src ? `<img src="${esc(src)}" alt="${esc(photo.caption || item.title)}">` : '';
+        }).join('') || '<span class="muted">No item photos.</span>'}</div>` +
+        `<dl class="detail-grid">
+          ${detailField('Found item ID', `#${item.id}`)}
+          ${detailField('Item', item.title)}
+          ${detailField('Category', item.category_name)}
+          ${detailField('Finder name', item.finder_name)}
+          ${detailField('Finder email', item.finder_email)}
+          ${detailField('Finder phone', item.finder_phone)}
+          ${detailField('Date found', fmtDateOnly(item.date_found))}
+          ${detailField('Exact found location', item.location_text)}
+          ${detailField('Coordinates', item.latitude == null || item.longitude == null ? '-' : `${item.latitude}, ${item.longitude}`)}
+          ${detailField('Location public', item.is_location_public ? 'Yes' : 'No')}
+          ${detailField('Claims count', item.claims_count)}
+          ${detailField('Status', statusBadgeText(item.status))}
+          ${detailField('Created at', fmtDate(item.created_at))}
+          ${detailField('Updated at', fmtDate(item.updated_at))}
+          ${detailField('Description', item.description)}
+        </dl>`;
+      detailsDialog.showModal();
+    } catch (error) {
+      showToast(error.message || 'Could not load found item details.', true);
+    }
+  }
+
+  function statusBadgeText(value) {
+    const labels = {
+      active: 'Unclaimed', draft: 'Pending', matched: 'Claimed',
+      returned: 'Resolved', archived: 'Closed', removed: 'Deactivated'
+    };
+    return labels[value] || value || '-';
+  }
+
+  function csvCell(value) {
+    let text = value == null ? '' : String(value);
+    if (/^[=+\-@]/.test(text.trim())) text = `'${text}`;
+    return `"${text.replace(/"/g, '""')}"`;
+  }
+
+  async function exportItems() {
+    exportButton.disabled = true;
+    exportButton.textContent = 'Exporting…';
+    try {
+      const allRows = [];
+      let exportTotal = 0;
+      for (let pageOffset = 0; ; pageOffset += 100) {
+        const response = await apiRequest(`/admin/found-items?${getFilters(100, pageOffset).toString()}`);
+        const pageRows = response.data || [];
+        allRows.push(...pageRows);
+        exportTotal = Number(response.meta && response.meta.total) || 0;
+        if (!pageRows.length || allRows.length >= exportTotal) break;
+      }
+      if (!allRows.length) {
+        showToast('There are no found items to export.', true);
+        return;
+      }
+      const columns = [
+        ['Found Item ID', 'id'], ['Item', 'title'], ['Category', 'category_name'], ['Finder Name', 'finder_name'],
+        ['Email', 'finder_email'], ['Phone', 'finder_phone'], ['Date Found', 'date_found'],
+        ['Found Location', 'location_text'], ['Description', 'description'], ['Claims Count', 'claims_count'],
+        ['Status', 'status'], ['Created At', 'created_at']
+      ];
+      const csv = '\ufeff' + [
+        columns.map(([label]) => csvCell(label)).join(','),
+        ...allRows.map((item) => columns.map(([, key]) =>
+          csvCell(key === 'status' ? statusBadgeText(item.status) : item[key])
+        ).join(','))
+      ].join('\r\n');
+      const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `found-items-${new Date().toISOString().slice(0, 10)}.csv`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+      showToast(error.message || 'Could not export found items.', true);
+    } finally {
+      exportButton.disabled = false;
+      exportButton.textContent = 'Export CSV';
+    }
+  }
+
+  tbody.addEventListener('click', async (event) => {
+    const button = event.target.closest('[data-action]');
+    if (!button) return;
+    const item = rowsData.find((value) => String(value.id) === button.dataset.id);
+    if (!item) return;
+    if (button.dataset.action === 'view') return viewDetails(item.id);
+    if (button.dataset.action === 'claims') {
+      window.location.href = `./claims.html?found_item_id=${encodeURIComponent(item.id)}`;
+      return;
+    }
+    if (button.dataset.action === 'claim-status') {
+      const nextStatus = button.dataset.status;
+      const nextLabel = nextStatus === 'matched' ? 'claimed' : 'unclaimed';
+      if (!window.confirm(`Mark found item #${item.id} as ${nextLabel}?`)) return;
+      try {
+        await apiRequest(`/admin/found-items/${item.id}/status`, {
+          method: 'PATCH',
+          body: JSON.stringify({ status: nextStatus })
+        });
+        showToast(`Found item #${item.id} marked ${nextLabel}.`);
+        await loadPageData();
+      } catch (error) {
+        showToast(error.message || `Could not mark item ${nextLabel}.`, true);
+      }
+      return;
+    }
+    if (button.dataset.action === 'delete') {
+      if (!window.confirm(`Permanently delete found item #${item.id} and its associated claims and proofs? This cannot be undone.`)) return;
+      try {
+        await apiRequest(`/admin/found-items/${item.id}`, { method: 'DELETE' });
+        showToast(`Found item #${item.id} deleted.`);
+        if (offset > 0 && rowsData.length === 1) offset = Math.max(0, offset - Number(pageSize.value));
+        await loadPageData();
+      } catch (error) {
+        showToast(error.message || 'Could not delete found item.', true);
+      }
+      return;
+    }
+    const nextStatus = button.dataset.action === 'activate' ? 'active' : 'removed';
+    const message = nextStatus === 'removed'
+      ? `Temporarily deactivate found item #${item.id}?`
+      : `Reactivate found item #${item.id}?`;
+    if (!window.confirm(message)) return;
+    try {
+      await apiRequest(`/admin/found-items/${item.id}/status`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status: nextStatus })
+      });
+      showToast(`Found item #${item.id} status updated.`);
+      await loadPageData();
+    } catch (error) {
+      showToast(error.message || 'Could not update found item status.', true);
+    }
+  });
+
+  detailsDialog.querySelector('[data-close-dialog]').addEventListener('click', () => detailsDialog.close());
+  detailsDialog.addEventListener('click', (event) => {
+    if (event.target === detailsDialog) detailsDialog.close();
+  });
+
+  [category, status, dateFrom, dateTo, claimsMin, claimsMax, pageSize].forEach((element) => {
+    element.addEventListener('change', () => {
+      offset = 0;
+      loadPageData();
+    });
+  });
+  search.addEventListener('input', () => {
+    window.clearTimeout(searchTimer);
+    searchTimer = window.setTimeout(() => {
+      offset = 0;
+      loadPageData();
+    }, 250);
+  });
+  previous.addEventListener('click', () => {
+    offset = Math.max(0, offset - Number(pageSize.value));
+    loadPageData();
+  });
+  next.addEventListener('click', () => {
+    offset += Number(pageSize.value);
+    loadPageData();
+  });
+  exportButton.addEventListener('click', exportItems);
+
+  loadCategories();
+  loadPageData();
 }

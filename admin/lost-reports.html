@@ -36,7 +36,7 @@
           <p class="topbar-sub">Lost item reports submitted by item owners.</p>
         </div>
         <div class="topbar-right">
-          <span class="status-pill" id="apiStatus">Loading...</span>
+          <span class="status-pill" id="apiStatus" hidden></span>
           <span id="adminName" style="font-weight:600;font-size:0.9rem;">Admin</span>
           <button class="btn btn-sm btn-outline" onclick="loadPageData()">Refresh</button>
         </div>
@@ -44,20 +44,52 @@
       <div class="page-body">
         <div class="card">
           <div class="card-header">
-            <div><h3>Lost Reports (Owner Reports)</h3><p class="muted">See what owners lost and where.</p></div>
-            <input id="lostSearch" class="input-select" placeholder="Search title/description/owner" oninput="renderLostReports()" />
+            <div><h3>Lost Reports (Owner Reports)</h3><p class="muted">See owner reports, contact details, exact locations, and current status.</p></div>
+          </div>
+          <div class="filters admin-list-filters">
+            <input id="lostSearch" class="input-select filter-search" type="search" placeholder="Search item, owner, email, or phone" aria-label="Search lost reports" />
+            <select id="lostCategory" class="input-select" aria-label="Filter by category"><option value="">All categories</option></select>
+            <select id="lostStatus" class="input-select" aria-label="Filter by status">
+              <option value="">All statuses</option>
+              <option value="active">Active</option>
+              <option value="recovered">Recovered</option>
+              <option value="archived">Closed</option>
+              <option value="removed">Deactivated</option>
+              <option value="draft">Pending</option>
+              <option value="matched">Potential match</option>
+            </select>
+            <label class="date-filter">Lost from <input id="lostDateFrom" class="input-select" type="date" /></label>
+            <label class="date-filter">Lost to <input id="lostDateTo" class="input-select" type="date" /></label>
+            <select id="lostPageSize" class="input-select" aria-label="Rows per page">
+              <option value="25">25 per page</option><option value="50">50 per page</option><option value="100">100 per page</option>
+            </select>
+            <button type="button" class="btn btn-sm btn-outline" id="lostExport">Export CSV</button>
           </div>
           <div class="table-wrap">
-            <table>
-              <thead><tr><th>ID</th><th>Item</th><th>Category</th><th>Owner</th><th>Contact</th><th>Date Lost</th><th>Location</th><th>Status</th></tr></thead>
-              <tbody id="lostTableBody"><tr><td colspan="8">Loading...</td></tr></tbody>
+            <table class="admin-data-table">
+              <thead><tr><th>Report ID</th><th>Item</th><th>Category</th><th>Owner Name</th><th>Email</th><th>Phone</th><th>Date Lost</th><th>Lost Location</th><th>Description</th><th>Status</th><th>Created At</th><th>Actions</th></tr></thead>
+              <tbody id="lostTableBody"><tr><td colspan="12">Loading reports…</td></tr></tbody>
             </table>
+          </div>
+          <div class="pagination">
+            <span id="lostPageInfo" class="muted small" aria-live="polite">Loading reports…</span>
+            <div class="pagination-actions">
+              <button type="button" class="btn btn-sm btn-outline" id="lostPrevious">Previous</button>
+              <button type="button" class="btn btn-sm btn-outline" id="lostNext">Next</button>
+            </div>
           </div>
         </div>
       </div>
     </div>
   </div>
   <div class="toast" id="toast"></div>
+  <dialog class="detail-dialog" id="lostDetailsDialog" aria-labelledby="lostDetailsTitle">
+    <div class="detail-dialog-header">
+      <h3 id="lostDetailsTitle">Lost Report Details</h3>
+      <button type="button" class="btn btn-sm btn-outline" data-close-dialog>Close</button>
+    </div>
+    <div id="lostDetailsContent" class="detail-dialog-content"></div>
+  </dialog>
   <script src="./js/api.js"></script>
   <script src="./js/admin-common.js"></script>
   <script src="./js/lost-reports.js"></script>

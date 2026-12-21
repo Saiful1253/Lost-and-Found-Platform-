@@ -112,12 +112,129 @@ function userCell(name, email, role) {
   const r = role ? `<span class="muted small">${esc(role)}</span>` : '';
   return `<div class="cell-main">${esc(name || '-')}</div><div class="muted small">${esc(email || '-')}</div>${r}`;
 }
+
+let claimProofDialog;
+let claimProofObjectUrls = [];
+let claimProofRequestId = 0;
+
+function openClaimProofs(claimId) {
+  if (!claimProofDialog) {
+    claimProofDialog = document.createElement('dialog');
+    claimProofDialog.className = 'detail-dialog';
+    claimProofDialog.innerHTML =
+      '<div class="detail-dialog-header"><h3>Ownership verification documents</h3>' +
+      '<button type="button" class="btn btn-sm btn-outline" data-close-proof-dialog>Close</button></div>' +
+      '<div class="detail-dialog-content" id="claimProofDialogContent"></div>';
+    document.body.appendChild(claimProofDialog);
+    claimProofDialog.addEventListener('click', (event) => {
+      if (event.target === claimProofDialog || event.target.closest('[data-close-proof-dialog]')) {
+        claimProofDialog.close();
+      }
+      const button = event.target.closest('[data-proof-id]');
+      if (button) loadClaimProofFile(button.dataset.claimId, button);
+    });
+    claimProofDialog.addEventListener('close', () => {
+      claimProofObjectUrls.forEach((url) => URL.revokeObjectURL(url));
+      claimProofObjectUrls = [];
+    });
+  }
+
+  const content = claimProofDialog.querySelector('#claimProofDialogContent');
+  const requestId = ++claimProofRequestId;
+  content.textContent = 'Loading documents…';
+  if (!claimProofDialog.open) claimProofDialog.showModal();
+  apiRequest(`/claims/${encodeURIComponent(claimId)}/proofs`)
+    .then((response) => {
+      if (requestId !== claimProofRequestId) return;
+      const proofs = response.data || [];
+      if (!proofs.length) {
+        content.textContent = 'No verification documents were uploaded.';
+        return;
+      }
+      content.innerHTML = proofs.map((proof) =>
+        `<article class="card" style="margin-bottom:.75rem">
+          <div class="cell-main">${esc(proof.description || 'Ownership proof')}</div>
+          <div class="muted small">${esc(proof.file_type || 'File')} · ${fmtDate(proof.uploaded_at)}</div>
+          <button type="button" class="btn btn-sm btn-outline mt-1" data-claim-id="${esc(claimId)}" data-proof-id="${esc(proof.id)}" data-file-type="${esc(proof.file_type)}">Load document</button>
+          <div class="proof-preview" data-preview-for="${esc(proof.id)}"></div>
+        </article>`
+      ).join('');
+    })
+    .catch((error) => {
+      if (requestId !== claimProofRequestId) return;
+      content.innerHTML = `<div class="alert alert-error">${esc(error.message)}</div>`;
+    });
+}
+
+async function loadClaimProofFile(claimId, button) {
+  const proofId = button.dataset.proofId;
+  const preview = claimProofDialog.querySelector(`[data-preview-for="${proofId}"]`);
+  button.disabled = true;
+  button.textContent = 'Loading…';
+  try {
+    const response = await fetch(
+      `${API_BASE}/claims/${encodeURIComponent(claimId)}/proofs/${encodeURIComponent(proofId)}/file`,
+      { headers: { Authorization: `Bearer ${getAdminToken()}` } }
+    );
+    if (!response.ok) {
+      const payload = await response.json().catch(() => ({}));
+      throw new Error(payload.message || 'Could not load the verification document.');
+    }
+
+    const objectUrl = URL.createObjectURL(await response.blob());
+    if (!button.isConnected) {
+      URL.revokeObjectURL(objectUrl);
+      return;
+    }
+    claimProofObjectUrls.push(objectUrl);
+    if (String(button.dataset.fileType || '').startsWith('image/')) {
+      const image = document.createElement('img');
+      image.src = objectUrl;
+      image.alt = 'Ownership verification document';
+      image.style.cssText = 'display:block;max-width:100%;max-height:60vh;margin-top:.75rem;object-fit:contain;';
+      preview.replaceChildren(image);
+    } else {
+      const frame = document.createElement('iframe');
+      frame.src = objectUrl;
+      frame.title = 'Ownership verification document';
+      frame.style.cssText = 'display:block;width:100%;height:60vh;margin-top:.75rem;border:1px solid var(--border);';
+      preview.replaceChildren(frame);
+    }
+    window.dispatchEvent(new CustomEvent('ll:claim-proof-opened', {
+      detail: { claimId: String(claimId), proofId: String(proofId) }
+    }));
+    button.textContent = 'Document loaded';
+  } catch (error) {
+    preview.textContent = error.message;
+    button.textContent = 'Retry document';
+    button.disabled = false;
+  }
+}
+
 function setApiStatus(text, isError) {
   const el = document.getElementById('apiStatus');
   if (!el) return;
+  if (String(text).startsWith('Loading')) {
+    el.textContent = '';
+    el.hidden = true;
+    return;
+  }
+  el.hidden = false;
   el.textContent = text;
   el.className = 'status-pill' + (isError ? ' status-error' : '');
 }
+
+let lastAdminCacheErrorToastAt = 0;
+window.addEventListener('ll:admin-cache-error', (event) => {
+  setApiStatus('Showing cached data · refresh failed', true);
+  const now = Date.now();
+  if (now - lastAdminCacheErrorToastAt < 5000) return;
+  lastAdminCacheErrorToastAt = now;
+  showToast(event.detail && event.detail.message
+    ? `Cached data is shown, but the latest refresh failed: ${event.detail.message}`
+    : 'Cached data is shown, but the latest refresh failed.', true);
+});
+window.openClaimProofs = openClaimProofs;
 
 window.addEventListener('unhandledrejection', (e) => {
   const msg = (e && e.reason && e.reason.message) ? e.reason.message : 'Unexpected error';

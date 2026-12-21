@@ -1,5 +1,7 @@
 if (!requireAdminAuth()) { /* redirected to login */ } else {
   const DEFAULT_CENTER = [23.8103, 90.4125];
+  const LIVE_MAP_CENTER = DEFAULT_CENTER;
+  const LIVE_MAP_ZOOM = 12;
   const TYPE_META = {
     found: { label: 'Found', color: '#2563eb' },
     lost: { label: 'Lost', color: '#d97706' }
@@ -9,6 +11,9 @@ if (!requireAdminAuth()) { /* redirected to login */ } else {
   let markerLayer = null;
   let markers = [];
   let points = { found: [], lost: [] };
+  let liveLocations = [];
+  let liveUserMap = null;
+  let liveUserMarkerLayer = null;
 
   function showNotice(html) {
     const el = document.getElementById('mapNotice');
@@ -37,6 +42,16 @@ if (!requireAdminAuth()) { /* redirected to login */ } else {
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'
     }).addTo(map);
     markerLayer = L.layerGroup().addTo(map);
+  }
+
+  function initLiveUserMap() {
+    if (liveUserMap || typeof L === 'undefined') return;
+    liveUserMap = L.map('liveUserMap', { zoomControl: true }).setView(LIVE_MAP_CENTER, LIVE_MAP_ZOOM);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'
+    }).addTo(liveUserMap);
+    liveUserMarkerLayer = L.layerGroup().addTo(liveUserMap);
   }
 
   function popupContent(p) {
@@ -117,6 +132,75 @@ if (!requireAdminAuth()) { /* redirected to login */ } else {
     </tr>`).join('');
   }
 
+  function renderLiveLocations() {
+    const notice = document.getElementById('liveLocationNotice');
+    const body = document.getElementById('liveLocationTableBody');
+    const count = document.getElementById('liveLocationCount');
+    const locations = liveLocations.filter((location) =>
+      Number.isFinite(Number(location.latitude)) &&
+      Number.isFinite(Number(location.longitude)) &&
+      ['finder', 'item_owner'].includes(location.role)
+    );
+    count.textContent = `${locations.length} user${locations.length === 1 ? '' : 's'} sharing`;
+    notice.className = 'map-notice';
+    if (typeof L === 'undefined') {
+      notice.textContent = 'Map library unavailable. The live user coordinates are still listed below.';
+    } else {
+      initLiveUserMap();
+      liveUserMarkerLayer.clearLayers();
+      const bounds = liveUserMap.getBounds();
+      const outsideCount = locations.filter((location) =>
+        !bounds.contains([Number(location.latitude), Number(location.longitude)])
+      ).length;
+      notice.textContent = locations.length
+        ? `Live locations are admin-only, held in memory, and expire after 2 minutes without updates.${outsideCount ? ` ${outsideCount} marker${outsideCount === 1 ? ' is' : 's are'} outside the current map view; pan or zoom to inspect another area.` : ''}`
+        : 'No users are sharing their live location right now.';
+
+      locations.forEach((location) => {
+        const roleLabel = location.role === 'finder' ? 'Finder' : 'Item Owner';
+        const marker = L.circleMarker([Number(location.latitude), Number(location.longitude)], {
+          radius: 9,
+          color: '#ffffff',
+          weight: 2,
+          fillColor: location.role === 'finder' ? '#7c3aed' : '#0891b2',
+          fillOpacity: 1
+        }).addTo(liveUserMarkerLayer);
+        marker.bindPopup(`<div class="map-info"><strong>${esc(location.full_name || 'User')}</strong>
+          <div class="map-info-meta">${roleLabel}</div>
+          <div class="map-info-meta">${Number(location.latitude).toFixed(5)}, ${Number(location.longitude).toFixed(5)}</div>
+          <div class="map-info-meta">Updated ${esc(fmtDate(location.last_seen_at))}</div></div>`);
+      });
+    }
+
+    if (!locations.length) {
+      body.innerHTML = '<tr><td colspan="4">No users are sharing their location.</td></tr>';
+      return;
+    }
+
+    const ordered = locations.slice().sort((a, b) => String(b.last_seen_at).localeCompare(String(a.last_seen_at)));
+    body.innerHTML = ordered.map((location) => `<tr>
+      <td>${esc(location.full_name || 'User')}</td>
+      <td>${location.role === 'finder' ? 'Finder' : 'Item Owner'}</td>
+      <td>${fmtDate(location.last_seen_at)}</td>
+      <td class="muted small">${Number(location.latitude).toFixed(5)}, ${Number(location.longitude).toFixed(5)}</td>
+    </tr>`).join('');
+  }
+
+  async function loadLiveLocations() {
+    const notice = document.getElementById('liveLocationNotice');
+    try {
+      const response = await apiRequest('/admin/live-locations');
+      if (!Array.isArray(response.data)) throw new Error('The live location response is invalid.');
+      liveLocations = response.data;
+      renderLiveLocations();
+    } catch (error) {
+      liveLocations = [];
+      renderLiveLocations();
+      notice.className = 'map-notice live-location-error';
+      notice.textContent = `Could not load live locations: ${error.message}`;
+    }
+  }
+
   function locatePoint(type, id) {
     const entry = markers.find((m) => m.key === `${type}-${id}`);
     if (!entry || !map) return;
@@ -160,12 +244,16 @@ if (!requireAdminAuth()) { /* redirected to login */ } else {
       setApiStatus('API Error', true);
       showToast(e.message, true);
     }
+    await loadLiveLocations();
   }
 
   window.locatePoint = locatePoint;
   window.applyFilter = applyFilter;
   window.renderMarkers = renderMarkers;
   window.loadPageData = loadPageData;
+  onAdminDataChanged(loadPageData);
+  onAdminLiveLocationsChanged(loadLiveLocations);
+  window.setInterval(loadLiveLocations, 15000);
 
   loadPageData();
 }

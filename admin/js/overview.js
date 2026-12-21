@@ -1,22 +1,77 @@
 if (!requireAdminAuth()) { /* redirected to login */ } else {
+let loading = false;
+let refreshQueued = false;
+let realtimeConnected = false;
+let lastLoadHadErrors = false;
 async function loadPageData() {
+  if (loading) { refreshQueued = true; return; }
+  loading = true;
   setApiStatus('Loading...');
-  const [sRes, pRes, aRes] = await Promise.allSettled([
-    apiRequest('/admin/summary'),
-    apiRequest('/admin/pending-cases'),
-    apiRequest('/admin/audit-logs?limit=6')
-  ]);
-  const errs = [];
-  if (sRes.status==='fulfilled') renderSummary(sRes.value.data||{}); else errs.push('summary: '+sRes.reason.message);
-  const pending = pRes.status==='fulfilled' ? (pRes.value.data||[]) : (errs.push('pending: '+pRes.reason.message), []);
-  const logs = aRes.status==='fulfilled' ? (aRes.value.data||[]) : (errs.push('audit: '+aRes.reason.message), []);
-  renderPendingPreview(pending);
-  renderAuditPreview(logs);
-  if (errs.length) { setApiStatus('Partial API Error', true); showToast(errs[0], true); console.warn(errs); }
-  else setApiStatus('API Connected');
+  try {
+    const period = document.getElementById('analyticsPeriod').value || 'week';
+    const [sRes, aRes] = await Promise.allSettled([
+      apiRequest(`/admin/summary?period=${encodeURIComponent(period)}`),
+      apiRequest('/admin/audit-logs?limit=6')
+    ]);
+    const errs = [];
+    if (sRes.status === 'fulfilled') {
+      const summary = sRes.value.data;
+      const requiredCounts = [
+        'pending_claims', 'pending_location_requests', 'pending_chat_permissions',
+        'pending_listing_reports', 'pending_message_reports', 'open_disputes',
+        'total_claims', 'total_location_requests', 'total_chat_permissions',
+        'total_listing_reports', 'total_message_reports', 'total_disputes'
+      ];
+      if (!summary || requiredCounts.some((key) => summary[key] == null)) {
+        renderSummaryUnavailable();
+        errs.push('Moderation counts are missing from the API response. Restart the backend to load the latest API.');
+      } else {
+        renderSummary(summary);
+      }
+      if (Array.isArray(summary && summary.analytics_activity)) {
+        renderPeriodAnalytics(summary.analytics_activity, period);
+      } else {
+        renderPeriodAnalytics(null, period);
+        errs.push('Time-range analytics are missing from the API response. Restart the backend to load the latest API.');
+      }
+    } else {
+      renderSummaryUnavailable();
+      renderPeriodAnalytics(null, period);
+      errs.push('summary: ' + sRes.reason.message);
+    }
+    const logs = aRes.status === 'fulfilled' ? (aRes.value.data || []) : (errs.push('audit: ' + aRes.reason.message), []);
+    renderAuditPreview(logs);
+    lastLoadHadErrors = errs.length > 0;
+    if (errs.length) {
+      setApiStatus('Partial API Error', true);
+      showToast(errs[0], true);
+      console.warn(errs);
+    } else {
+      setApiStatus(realtimeConnected ? 'API Connected · Live' : 'API Connected · Polling');
+    }
+  } finally {
+    loading = false;
+    if (refreshQueued) {
+      refreshQueued = false;
+      loadPageData();
+    }
+  }
 }
+document.getElementById('analyticsPeriod').addEventListener('change', loadPageData);
+onAdminDataChanged(loadPageData);
+window.addEventListener('ll:realtime-status', (event) => {
+  realtimeConnected = !!(event.detail && event.detail.connected);
+  if (realtimeConnected && !lastLoadHadErrors) setApiStatus('API Connected · Live');
+  if (!realtimeConnected && event.detail && event.detail.error) {
+    setApiStatus('Live reconnecting · polling', true);
+  }
+});
+window.setInterval(() => {
+  if (!realtimeConnected && document.visibilityState === 'visible') loadPageData();
+}, 15000);
 function renderSummary(s) {
-  const pendingTotal = (s.pending_claims||0)+(s.pending_location_requests||0)+(s.pending_chat_permissions||0)+(s.pending_listing_reports||0)+(s.pending_message_reports||0)+(s.open_disputes||0);
+  const openDisputes = Number(s.open_disputes) || 0;
+  const pendingTotal = (s.pending_claims||0)+(s.pending_location_requests||0)+(s.pending_chat_permissions||0)+(s.pending_listing_reports||0)+(s.pending_message_reports||0)+openDisputes;
   document.getElementById('sTotalUsers').textContent = s.total_users ?? 0;
   document.getElementById('sUsersMeta').textContent = `${s.total_finders??0} finders ? ${s.total_owners??0} item owners ? ${s.total_admins??0} admins`;
   document.getElementById('sFound').textContent = s.total_found_items ?? 0;
@@ -26,21 +81,86 @@ function renderSummary(s) {
   document.getElementById('sClaims').textContent = s.total_claims ?? 0;
   document.getElementById('sClaimsMeta').textContent = `${s.pending_claims??0} pending ? ${s.verified_claims??0} verified`;
   document.getElementById('sPending').textContent = pendingTotal;
-  document.getElementById('sPendingMeta').textContent = pendingTotal ? 'Needs review' : 'All clear';
+  document.getElementById('sPendingMeta').textContent = pendingTotal
+    ? `${openDisputes} open ${openDisputes === 1 ? 'dispute' : 'disputes'} · ${pendingTotal - openDisputes} other pending`
+    : 'All clear · 0 open disputes';
   document.getElementById('sCategories').textContent = s.total_categories ?? 0;
-  const snap = [['Pending claims',s.pending_claims||0],['Location requests',s.pending_location_requests||0],['Chat permissions',s.pending_chat_permissions||0],['Listing reports',s.pending_listing_reports||0],['Message reports',s.pending_message_reports||0],['Open disputes',s.open_disputes||0]];
+  const snap = [
+    ['Claims submitted', s.total_claims || 0],
+    ['Location requests', s.total_location_requests || 0],
+    ['Chat permissions', s.total_chat_permissions || 0],
+    ['Listing reports', s.total_listing_reports || 0],
+    ['Message reports', s.total_message_reports || 0],
+    ['Disputes raised', s.total_disputes || 0]
+  ];
   document.getElementById('moderationSnapshot').innerHTML = snap.map(([label,val])=>`<div class="snapshot-row"><span>${label}</span><strong class="${val?'text-warn':''}">${val}</strong></div>`).join('');
 }
-function renderPendingPreview(pending) {
-  const rows = pending.slice(0,6);
-  const el = document.getElementById('recentPendingBody');
-  el.innerHTML = rows.length ? rows.map(c=>`<tr>
-    <td><strong>${esc(c.case_type)}</strong></td><td>#${c.id}</td>
-    <td>${esc(c.item_title||'-')}<div class="muted small">${c.item_id?('ID #'+c.item_id):''}</div></td>
-    <td>${userCell(c.user_name,c.user_email,c.user_role)}</td>
-    <td>${userCell(c.finder_name,c.finder_email)}</td>
-    <td>${fmtDate(c.created_at)}</td><td>${pill(c.status)}</td>
-  </tr>`).join('') : '<tr><td colspan="7">No pending cases.</td></tr>';
+function renderSummaryUnavailable() {
+  ['sTotalUsers', 'sFound', 'sLost', 'sClaims', 'sPending', 'sCategories'].forEach((id) => {
+    document.getElementById(id).textContent = '—';
+  });
+  ['sUsersMeta', 'sFoundMeta', 'sLostMeta', 'sClaimsMeta', 'sPendingMeta'].forEach((id) => {
+    document.getElementById(id).textContent = 'Summary unavailable';
+  });
+  const labels = ['Claims submitted', 'Location requests', 'Chat permissions', 'Listing reports', 'Message reports', 'Disputes raised'];
+  document.getElementById('moderationSnapshot').innerHTML = labels.map((label) =>
+    `<div class="snapshot-row"><span>${label}</span><strong>—</strong></div>`
+  ).join('');
+}
+function renderPeriodAnalytics(activity, period) {
+  const chart = document.getElementById('weeklyAnalytics');
+  const periodLabels = {
+    day: { range: 'today', title: 'Hourly activity · today', description: 'Counts grouped by hour.' },
+    week: { range: 'the last 7 days', title: 'Daily activity · last 7 days', description: 'Counts grouped by day.' },
+    month: { range: 'the last 30 days', title: 'Daily activity · last 30 days', description: 'Counts grouped by day.' },
+    year: { range: 'the last 12 months', title: 'Monthly activity · last 12 months', description: 'Counts grouped by month.' }
+  };
+  const selectedPeriod = periodLabels[period] || periodLabels.week;
+  document.getElementById('analyticsLostLabel').textContent = `Lost reports · ${selectedPeriod.range}`;
+  document.getElementById('analyticsFoundLabel').textContent = `Found items · ${selectedPeriod.range}`;
+  document.getElementById('analyticsLostRange').textContent = 'Submitted in the selected period';
+  document.getElementById('analyticsFoundRange').textContent = 'Posted in the selected period';
+  document.getElementById('analyticsChartTitle').textContent = selectedPeriod.title;
+  document.getElementById('analyticsChartDescription').textContent = selectedPeriod.description;
+
+  if (!Array.isArray(activity) || !activity.length) {
+    document.getElementById('weeklyLostCount').textContent = '—';
+    document.getElementById('weeklyFoundCount').textContent = '—';
+    chart.innerHTML = '<p class="weekly-empty">Analytics are unavailable for this period.</p>';
+    return;
+  }
+
+  const values = activity.map((bucket) => ({
+    label: String(bucket.label || ''),
+    lost: Math.max(0, Number(bucket.lost_reports) || 0),
+    found: Math.max(0, Number(bucket.found_items) || 0)
+  }));
+  const totalLost = values.reduce((sum, bucket) => sum + bucket.lost, 0);
+  const totalFound = values.reduce((sum, bucket) => sum + bucket.found, 0);
+  document.getElementById('weeklyLostCount').textContent = totalLost;
+  document.getElementById('weeklyFoundCount').textContent = totalFound;
+  const maxCount = Math.max(0, ...values.flatMap((bucket) => [bucket.lost, bucket.found]));
+  const scaleMax = Math.max(1, maxCount);
+  const midCount = maxCount > 1 ? Math.ceil(maxCount / 2) : '';
+  const labelStep = values.length > 12 ? Math.ceil(values.length / 6) : 1;
+  const groups = values.map((bucket, index) => {
+    const lostHeight = bucket.lost ? Math.max(3, (bucket.lost / scaleMax) * 100) : 0;
+    const foundHeight = bucket.found ? Math.max(3, (bucket.found / scaleMax) * 100) : 0;
+    const label = index % labelStep === 0 || index === values.length - 1 ? esc(bucket.label) : '';
+    return `<div class="weekly-chart-group" aria-label="${esc(bucket.label)}">
+      <div class="weekly-bar-pair">
+        <span class="weekly-bar weekly-bar-lost" style="height:${lostHeight}%" title="${esc(bucket.label)} · Lost reports: ${bucket.lost}" role="img" aria-label="Lost reports: ${bucket.lost}"></span>
+        <span class="weekly-bar weekly-bar-found" style="height:${foundHeight}%" title="${esc(bucket.label)} · Found items: ${bucket.found}" role="img" aria-label="Found items: ${bucket.found}"></span>
+      </div>
+      <span class="weekly-chart-label">${label}</span>
+    </div>`;
+  }).join('');
+  const totalActivity = totalLost + totalFound;
+  chart.innerHTML = `<div class="weekly-y-axis" aria-hidden="true"><span>${maxCount}</span><span>${midCount}</span><span>0</span></div>
+    <div class="weekly-chart-content">
+      <div class="weekly-chart-plot" style="grid-template-columns:repeat(${values.length}, minmax(0, 1fr));min-width:${Math.max(450, values.length * 34)}px">${groups}</div>
+      ${totalActivity ? '' : `<p class="weekly-empty">No lost reports or found items for ${selectedPeriod.range}.</p>`}
+    </div>`;
 }
 function renderAuditPreview(logs) {
   const el = document.getElementById('recentAuditBody');

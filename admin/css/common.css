@@ -92,3 +92,39 @@ th { color: var(--muted); font-weight: 600; font-size: 0.8rem; text-transform: u
   .page-body { padding: 1.25rem 1rem; }
   .inline-form { grid-template-columns: 1fr; }
 }
+
+.admin-list-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+  gap: 0.65rem;
+  align-items: end;
+  margin-bottom: 1.1rem;
+}
+.admin-list-filters .filter-search { grid-column: span 2; min-width: 220px; }
+.date-filter { display: flex; flex-direction: column; gap: 0.3rem; color: var(--muted); font-size: 0.76rem; font-weight: 600; }
+.date-filter .input-select { width: 100%; min-width: 0; }
+.admin-list-filters .btn { min-height: 36px; }
+.admin-data-table { min-width: 1450px; }
+.admin-item-cell { display: flex; align-items: center; gap: 0.65rem; min-width: 180px; }
+.admin-item-thumb { width: 48px; height: 48px; flex: 0 0 48px; border-radius: 7px; object-fit: cover; background: #e2e8f0; }
+.admin-description { max-width: 230px; white-space: normal; overflow-wrap: anywhere; }
+.admin-location { max-width: 200px; white-space: normal; overflow-wrap: anywhere; }
+.pagination { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; margin-top: 1rem; }
+.pagination-actions { display: flex; gap: 0.5rem; }
+.detail-dialog { width: min(820px, calc(100vw - 24px)); max-height: min(85vh, 900px); margin: auto; padding: 1.25rem; overflow: auto; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text); box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28); }
+.detail-dialog::backdrop { background: rgba(15, 23, 42, 0.6); }
+.detail-dialog-header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding-bottom: 0.8rem; border-bottom: 1px solid var(--border); }
+.detail-dialog-content { padding-top: 1rem; }
+.detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.9rem 1.25rem; }
+.detail-field dt { color: var(--muted); font-size: 0.76rem; font-weight: 600; }
+.detail-field dd { margin-top: 0.2rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.detail-photos { display: flex; flex-wrap: wrap; gap: 0.65rem; margin-bottom: 1rem; }
+.detail-photos img { width: 120px; height: 100px; border-radius: 8px; object-fit: cover; background: #e2e8f0; }
+
+@media (max-width: 600px) {
+  .admin-list-filters { grid-template-columns: 1fr 1fr; }
+  .admin-list-filters .filter-search { grid-column: 1 / -1; }
+  .pagination { align-items: flex-start; flex-direction: column; }
+  .detail-grid { grid-template-columns: 1fr; }
+  .detail-dialog { padding: 1rem; }
+}

@@ -1,9 +1,34 @@
 if (!requireAdminAuth()) { /* redirected to login */ } else {
 let claimRows = [];
-async function loadPageData(){ setApiStatus('Loading...'); try { const res = await apiRequest('/admin/claims?limit=300'); claimRows = res.data||[]; renderClaims(); setApiStatus('API Connected'); } catch(e){ setApiStatus('API Error', true); showToast(e.message,true); } }
+const viewedVerificationDocs = new Map();
+const foundItemId = new URLSearchParams(location.search).get('found_item_id');
+async function loadPageData(){
+  setApiStatus('Loading...');
+  try {
+    const params = new URLSearchParams({ limit: '300' });
+    if (foundItemId && /^[1-9]\d*$/.test(foundItemId)) params.set('found_item_id', foundItemId);
+    const res = await apiRequest('/admin/claims?' + params.toString());
+    claimRows = res.data || [];
+    renderClaims();
+    setApiStatus('API Connected');
+  } catch(e){
+    setApiStatus('API Error', true);
+    if (!claimRows.length) {
+      document.getElementById('claimsTableBody').innerHTML =
+        '<tr><td colspan="9" class="muted">Claims could not be loaded. Use Refresh to try again.</td></tr>';
+    }
+    showToast(e.message,true);
+  }
+}
+onAdminDataChanged(loadPageData);
 async function handleClaimAction(id, decision){
   try {
-    await apiRequest(`/claims/${id}/status`, { method:'PATCH', body: JSON.stringify({ status: decision==='approved' ? 'verified' : 'rejected' }) });
+    const claim = claimRows.find(row => String(row.id) === String(id));
+    if (claim && claim.verification_bundle) {
+      await apiRequest(`/admin/verification-requests/${id}`, { method:'PATCH', body: JSON.stringify({ status: decision }) });
+    } else {
+      await apiRequest(`/claims/${id}/status`, { method:'PATCH', body: JSON.stringify({ status: decision==='approved' ? 'verified' : 'rejected' }) });
+    }
     showToast(`Claim #${id} ${decision}`);
     await loadPageData();
   } catch(err){ showToast(err.message, true); }
@@ -14,16 +39,22 @@ function renderClaims(){
   const body = document.getElementById('claimsTableBody');
   if (!rows.length){ body.innerHTML = '<tr><td colspan="9">No claims found.</td></tr>'; return; }
   body.innerHTML = rows.map(c => {
+    const viewedProofs = viewedVerificationDocs.get(String(c.id));
+    const mustViewProof = c.verification_bundle &&
+      (!viewedProofs || viewedProofs.size < Number(c.proof_count));
     const actions = (c.status==='pending' || c.status==='disputed')
-      ? `<button class="btn btn-sm btn-success" onclick="handleClaimAction(${c.id},'approved')">Verify</button>
-         <button class="btn btn-sm btn-danger" onclick="handleClaimAction(${c.id},'rejected')">Reject</button>`
+      ? `${c.proof_count > 0 ? `<button type="button" class="btn btn-sm btn-outline" data-view-claim-proofs data-id="${esc(c.id)}">Documents (${esc(c.proof_count)})</button>` : ''}
+         <button type="button" class="btn btn-sm btn-success" data-claim-action data-id="${esc(c.id)}" data-decision="approved" ${mustViewProof ? 'disabled title="Load and review all proof documents first."' : ''}>${c.verification_bundle ? 'Approve all' : 'Verify'}</button>
+         <button type="button" class="btn btn-sm btn-danger" data-claim-action data-id="${esc(c.id)}" data-decision="rejected" ${mustViewProof ? 'disabled title="Load and review all proof documents first."' : ''}>${c.verification_bundle ? 'Reject all' : 'Reject'}</button>`
       : '<span class="muted small">-</span>';
     return `<tr>
       <td>#${c.id}</td>
       <td><div class="cell-main">${esc(c.item_title||'-')}</div><div class="muted small">Item #${c.found_item_id} ? ${esc(c.item_status||'')}</div></td>
       <td>${userCell(c.claimant_name,c.claimant_email)}</td>
       <td>${userCell(c.finder_name,c.finder_email)}</td>
-      <td class="muted claim-statement">${detailText(c.statement)}</td>
+      <td class="muted claim-statement">${c.verification_bundle
+        ? `<details><summary>Review request details</summary><p class="mt-1">${esc(c.statement)}</p><p class="mt-1"><strong>Access reason:</strong> ${esc(c.access_request_reason || '-')}</p></details>`
+        : detailText(c.statement)}</td>
       <td>${c.proof_count}</td>
       <td>${pill(c.status)}</td>
       <td>${fmtDate(c.created_at)}</td>
@@ -31,5 +62,39 @@ function renderClaims(){
     </tr>`;
   }).join('');
 }
+
+document.getElementById('claimsTableBody').addEventListener('click', async event => {
+  const proofButton = event.target.closest('[data-view-claim-proofs]');
+  if (proofButton) {
+    window.openClaimProofs(proofButton.dataset.id);
+    return;
+  }
+
+  const button = event.target.closest('[data-claim-action]');
+  if (!button || button.disabled) return;
+
+  const originalText = button.textContent;
+  button.disabled = true;
+  button.textContent = 'Saving…';
+  try {
+    await handleClaimAction(button.dataset.id, button.dataset.decision);
+  } finally {
+    if (button.isConnected) {
+      button.disabled = false;
+      button.textContent = originalText;
+    }
+  }
+});
+
+window.addEventListener('ll:claim-proof-opened', event => {
+  const claimId = event.detail && event.detail.claimId;
+  const proofId = event.detail && event.detail.proofId;
+  if (!claimId || !proofId) return;
+  const key = String(claimId);
+  if (!viewedVerificationDocs.has(key)) viewedVerificationDocs.set(key, new Set());
+  viewedVerificationDocs.get(key).add(String(proofId));
+  renderClaims();
+});
+
 loadPageData();
 }

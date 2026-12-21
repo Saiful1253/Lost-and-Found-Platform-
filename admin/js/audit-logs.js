@@ -1,5 +1,6 @@
 if (!requireAdminAuth()) { /* redirected to login */ } else {
 async function loadPageData(){ setApiStatus('Loading...'); try { const res = await apiRequest('/admin/audit-logs?limit=200'); renderAudit(res.data||[]); setApiStatus('API Connected'); } catch(e){ setApiStatus('API Error', true); showToast(e.message,true); } }
+onAdminDataChanged(loadPageData);
 function renderAudit(logs){
   const body = document.getElementById('auditTableBody');
   if (!logs.length){ body.innerHTML = '<tr><td colspan="6">No audit logs recorded yet.</td></tr>'; return; }

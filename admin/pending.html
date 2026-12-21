@@ -36,7 +36,7 @@
           <p class="topbar-sub">Approve/reject requests and review claims, reports, and disputes.</p>
         </div>
         <div class="topbar-right">
-          <span class="status-pill" id="apiStatus">Loading...</span>
+          <span class="status-pill" id="apiStatus" hidden></span>
           <span id="adminName" style="font-weight:600;font-size:0.9rem;">Admin</span>
           <button class="btn btn-sm btn-outline" onclick="loadPageData()">Refresh</button>
         </div>
@@ -60,7 +60,7 @@
           <div class="table-wrap">
             <table>
               <thead><tr><th>Type</th><th>Case</th><th>Item / Target</th><th>Requested By</th><th>Finder / Owner</th><th>Detail</th><th>Created</th><th>Actions</th></tr></thead>
-              <tbody id="pendingTableBody"><tr><td colspan="8">Loading...</td></tr></tbody>
+              <tbody id="pendingTableBody"></tbody>
             </table>
           </div>
         </div>
