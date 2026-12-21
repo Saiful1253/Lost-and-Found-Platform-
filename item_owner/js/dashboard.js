@@ -29,18 +29,19 @@
       return ui.emptyState('Nothing here yet', 'Your posts and activity will appear here.');
     }
     return items.slice(0, 4).map(function (item) {
-      var pillClass = { active: 'pill-ok', matched: 'pill-warn', returned: 'pill-soft', recovered: 'pill-soft' }[item.status] || '';
+      var pillClass = { active: 'pill-ok', matched: 'pill-warn', returned: 'pill-soft', recovered: 'pill-soft', archived: 'pill-soft', removed: 'pill-warn' }[item.status] || '';
+      var statusLabel = { archived: 'Archived', removed: 'Deactivated' }[item.status] || String(item.status).replace(/_/g, ' ');
       return '<a class="recent-row" href="' + panel.postPage + '?id=' + encodeURIComponent(item.id) + '">' +
         '<div><div class="cell-title">' + api.escapeHtml(item.title) + '</div>' +
         '<div class="cell-sub">' + api.escapeHtml(item.category_name || 'Uncategorised') + ' · ' +
         api.escapeHtml(api.formatDate(item[panel.dateField])) + '</div></div>' +
-        '<span class="pill ' + pillClass + '">' + api.escapeHtml(String(item.status).replace(/_/g, ' ')) + '</span>' +
+        '<span class="pill ' + pillClass + '">' + api.escapeHtml(statusLabel) + '</span>' +
       '</a>';
     }).join('');
   }
 
   async function load() {
-    if (recentEl) recentEl.innerHTML = '<div class="skeleton" style="height:4rem"></div><div class="skeleton" style="height:4rem;margin-top:.75rem"></div>';
+    if (recentEl && !recentEl.children.length) recentEl.innerHTML = '<div class="skeleton" style="height:4rem"></div><div class="skeleton" style="height:4rem;margin-top:.75rem"></div>';
     try {
       var isOwner = panel.role === 'item_owner';
       var results = await Promise.all([
@@ -58,7 +59,9 @@
       var conversations = results[3].data || [];
 
       var active = items.filter(function (item) { return item.status === 'active' || item.status === 'matched'; });
-      var closed = items.filter(function (item) { return item.status === 'returned' || item.status === 'recovered'; });
+      var closed = items.filter(function (item) {
+        return ['returned', 'recovered', 'archived', 'removed'].includes(item.status);
+      });
       var unread = notifications.filter(function (n) { return !n.is_read; });
       var unreadChat = conversations.reduce(function (sum, c) { return sum + Number(c.unread_count || 0); }, 0);
 

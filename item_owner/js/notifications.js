@@ -16,11 +16,7 @@
   var countEl = document.getElementById('notificationsCount');
   if (!listEl) return;
 
-  async function load() {
-    listEl.innerHTML = '<div class="skeleton" style="height:5rem"></div>';
-    try {
-      var res = await api.apiRequest('/notifications');
-      var items = res.data || [];
+  function renderNotifications(items) {
       var unread = items.filter(function (n) { return !n.is_read; }).length;
       if (countEl) countEl.textContent = unread ? unread + ' unread' : 'All caught up';
       if (markAllBtn) markAllBtn.classList.toggle('hidden', unread === 0);
@@ -54,8 +50,34 @@
           '</div>' +
         '</article>';
       }).join('');
+  }
+
+  async function load() {
+    var cached = api.getCachedPayload && api.getCachedPayload('/notifications');
+    if (cached && cached.data) renderNotifications(cached.data || []);
+    else if (!listEl.children.length) listEl.innerHTML = '<div class="skeleton" style="height:5rem"></div>';
+    try {
+      var res = await api.apiRequest('/notifications');
+      var items = res.data || [];
+      var unread = items.filter(function (n) { return !n.is_read; }).length;
+      if (countEl) countEl.textContent = unread ? unread + ' unread' : 'All caught up';
+      if (markAllBtn) markAllBtn.classList.toggle('hidden', unread === 0);
+
+      if (!items.length) {
+        listEl.innerHTML = '';
+        if (emptyEl) {
+          emptyEl.classList.remove('hidden');
+          emptyEl.innerHTML = ui.emptyState('No notifications', 'Updates about your items, claims and chats will appear here.');
+        }
+        return;
+      }
+      renderNotifications(items);
     } catch (error) {
-      listEl.innerHTML = '<div class="alert alert-error">' + api.escapeHtml(error.message) + '</div>';
+      if (!listEl.querySelector('.notice') && !listEl.querySelector('.empty')) {
+        listEl.innerHTML = '<div class="alert alert-error">' + api.escapeHtml(error.message) + '</div>';
+      } else {
+        ui.toast('Showing saved notifications. ' + error.message, true);
+      }
     }
   }
 

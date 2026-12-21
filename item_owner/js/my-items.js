@@ -24,8 +24,8 @@
   var colCount = isFinder ? 5 : 4;
 
   function statusPill(status) {
-    var map = { active: 'pill-ok', matched: 'pill-warn', returned: 'pill-soft', recovered: 'pill-soft', removed: 'pill-warn' };
-    var labels = { active: 'Active', matched: 'Potential match', returned: 'Resolved', recovered: 'Recovered', removed: 'Deactivated' };
+    var map = { active: 'pill-ok', matched: 'pill-warn', returned: 'pill-soft', recovered: 'pill-soft', removed: 'pill-warn', archived: 'pill-soft' };
+    var labels = { active: 'Active', matched: 'Potential match', returned: 'Resolved', recovered: 'Recovered', removed: 'Deactivated', archived: 'Archived' };
     return '<span class="pill ' + (map[status] || '') + '">' +
       api.escapeHtml(labels[status] || String(status || 'active').replace(/_/g, ' ')) + '</span>';
   }
@@ -61,7 +61,7 @@
   }
 
   async function load() {
-    tbody.innerHTML = '<tr><td colspan="' + colCount + '"><div class="skeleton" style="height:2.5rem"></div></td></tr>';
+    if (!tbody.querySelector('tr')) tbody.innerHTML = '<tr><td colspan="' + colCount + '"><div class="skeleton" style="height:2.5rem"></div></td></tr>';
     if (errorEl) errorEl.textContent = '';
     try {
       var res = await api.apiRequest(apiPath + '/mine');

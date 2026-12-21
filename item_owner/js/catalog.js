@@ -240,27 +240,20 @@
     state.loading = true;
     var requestOffset = state.offset;
     var requestSignature = cacheSignature();
+    var hadContent = grid.children.length > 0;
     if (reset) {
       requestOffset = 0;
       state.offset = 0;
       state.exhausted = false;
-      grid.innerHTML = '';
-      if (countEl) countEl.textContent = 'Loading found items…';
+      if (!hadContent) {
+        grid.innerHTML = '';
+        if (countEl) countEl.textContent = 'Loading found items…';
+      }
     }
     if (moreBtn) { moreBtn.disabled = true; moreBtn.textContent = 'Loading…'; }
 
-    var params = new URLSearchParams();
-    params.set('limit', PAGE_SIZE);
-    params.set('offset', requestOffset);
-    if (state.search) params.set('search', state.search);
-    if (state.category) params.set('category_id', state.category);
-    if (state.location) params.set('location', state.location);
-    if (state.date_from) params.set('date_from', state.date_from);
-    if (state.date_to) params.set('date_to', state.date_to);
-    if (state.sort) params.set('sort', state.sort);
-
     try {
-      var res = await api.apiRequest('/items/found?' + params.toString());
+      var res = await api.apiRequest(buildListPath(requestOffset));
       if (requestSignature !== cacheSignature()) {
         refreshQueued = true;
         return;
@@ -327,10 +320,35 @@
     moreBtn.addEventListener('click', function () { load(false); });
   }
 
+  function buildListPath(offset) {
+    var params = new URLSearchParams();
+    params.set('limit', PAGE_SIZE);
+    params.set('offset', offset);
+    if (state.search) params.set('search', state.search);
+    if (state.category) params.set('category_id', state.category);
+    if (state.location) params.set('location', state.location);
+    if (state.date_from) params.set('date_from', state.date_from);
+    if (state.date_to) params.set('date_to', state.date_to);
+    if (state.sort) params.set('sort', state.sort);
+    return '/items/found?' + params.toString();
+  }
+
+  function renderCachedFirstPage() {
+    if (!api.getCachedPayload) return false;
+    var cached = api.getCachedPayload(buildListPath(0));
+    var items = cached && cached.data;
+    if (!Array.isArray(items) || !items.length) return false;
+    var total = (cached.meta && (cached.meta.total != null ? cached.meta.total : cached.meta.count));
+    if (total == null) total = items.length;
+    renderItems(items, total, true);
+    return true;
+  }
+
   api.onDataChanged(function () {
     loadCategories().finally(function () { load(true); });
   });
   applyUrlFilters();
+  renderCachedFirstPage();
   loadCategories();
   load(true);
 })(window);

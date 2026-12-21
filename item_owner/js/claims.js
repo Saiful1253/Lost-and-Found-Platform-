@@ -16,6 +16,7 @@
   var detailEl = document.getElementById('claimDetail');
   var loadError = document.getElementById('loadError');
   var intro = document.getElementById('claimsIntro');
+  var listTitle = document.getElementById('claimsListTitle');
   var refreshBtn = document.getElementById('refreshBtn');
   var claims = [];
   var selectedId = null;
@@ -27,6 +28,7 @@
       ? 'Review claims for the items you reported found.'
       : 'Track your claims and add proof for the items you are claiming.';
   }
+  if (listTitle) listTitle.textContent = isFinder ? 'Incoming claims' : 'My claims';
 
   function esc(value) { return api.escapeHtml(value); }
 
@@ -304,56 +306,84 @@
     }
   }
 
+  function renderClaimDetail(claim) {
+    detailEl.innerHTML = detailHtml(claim);
+    bindDetailForms(claim);
+    Array.prototype.forEach.call(listEl.querySelectorAll('.claim-row'), function (row) {
+      row.classList.toggle('claim-row-active', String(row.getAttribute('data-id')) === String(claim.id));
+    });
+  }
+
   async function loadDetail(id) {
     selectedId = id;
-    detailEl.innerHTML = '<div class="skeleton" style="height:12rem"></div>';
-    try {
-      var res = await api.apiRequest('/claims/' + encodeURIComponent(id));
-      var claim = res.data;
-      detailEl.innerHTML = detailHtml(claim);
-      bindDetailForms(claim);
-      Array.prototype.forEach.call(listEl.querySelectorAll('.claim-row'), function (row) {
-        row.classList.toggle('claim-row-active', String(row.getAttribute('data-id')) === String(id));
-      });
-    } catch (error) {
-      detailEl.innerHTML = '<div class="alert alert-error">' + esc(error.message) + '</div>';
+    var path = '/claims/' + encodeURIComponent(id);
+    var cached = api.getCachedPayload && api.getCachedPayload(path);
+    if (cached && cached.data) {
+      renderClaimDetail(cached.data);
+    } else {
+      detailEl.innerHTML = '<div class="skeleton" style="height:12rem"></div>';
     }
+    try {
+      var res = await api.apiRequest(path);
+      if (String(selectedId) !== String(id)) return;
+      if (res && res.data) renderClaimDetail(res.data);
+    } catch (error) {
+      if (String(selectedId) !== String(id)) return;
+      if (detailEl.querySelector('.claim-facts') || detailEl.querySelector('.claim-statement')) {
+        ui.toast('Showing saved claim details. ' + error.message, true);
+      } else {
+        detailEl.innerHTML = '<div class="alert alert-error">' + esc(error.message) + '</div>';
+      }
+    }
+  }
+
+  function renderClaimsFromData(data) {
+    claims = (data && data.data) || [];
+    if (countEl) countEl.textContent = claims.length + (claims.length === 1 ? ' claim' : ' claims');
+
+    if (!claims.length) {
+      listEl.innerHTML = ui.emptyState(
+        isFinder ? 'No claims yet' : 'No claims submitted',
+        isFinder
+          ? 'When an item owner claims one of your found items, it will appear here.'
+          : 'Claim a found item from its detail page to track it here.'
+      );
+      detailEl.innerHTML = ui.emptyState('Nothing to review', 'Select a claim to see its details.');
+      selectedId = null;
+      return Promise.resolve();
+    }
+
+    listEl.innerHTML = claims.map(listRow).join('');
+    Array.prototype.forEach.call(listEl.querySelectorAll('.claim-row'), function (row) {
+      row.addEventListener('click', function () { loadDetail(row.getAttribute('data-id')); });
+    });
+
+    var next = claims.some(function (claim) {
+      return String(claim.id) === String(selectedId);
+    }) ? selectedId : claims[0].id;
+    return loadDetail(next);
   }
 
   async function load() {
     var path = isFinder ? '/claims/received' : '/claims/my';
     if (loadError) loadError.textContent = '';
-    listEl.innerHTML = '<div class="skeleton" style="height:4rem"></div>';
+    var cached = api.getCachedPayload && api.getCachedPayload(path);
+    if (cached) {
+      await renderClaimsFromData(cached);
+    } else if (!listEl.children.length) {
+      listEl.innerHTML = '<div class="skeleton" style="height:4rem"></div>';
+    }
     try {
       var res = await api.apiRequest(path);
-      claims = (res && res.data) || [];
-      if (countEl) countEl.textContent = claims.length + (claims.length === 1 ? ' claim' : ' claims');
-
-      if (!claims.length) {
-        listEl.innerHTML = ui.emptyState(
-          isFinder ? 'No claims yet' : 'No claims submitted',
-          isFinder
-            ? 'When an item owner claims one of your found items, it will appear here.'
-            : 'Claim a found item from its detail page to track it here.'
-        );
-        detailEl.innerHTML = ui.emptyState('Nothing to review', 'Select a claim to see its details.');
-        selectedId = null;
-        return;
-      }
-
-      listEl.innerHTML = claims.map(listRow).join('');
-      Array.prototype.forEach.call(listEl.querySelectorAll('.claim-row'), function (row) {
-        row.addEventListener('click', function () { loadDetail(row.getAttribute('data-id')); });
-      });
-
-      var next = claims.some(function (claim) {
-        return String(claim.id) === String(selectedId);
-      }) ? selectedId : claims[0].id;
-      await loadDetail(next);
+      await renderClaimsFromData(res);
     } catch (error) {
-      listEl.innerHTML = '<div class="alert alert-error">' + esc(error.message) + '</div>';
-      if (countEl) countEl.textContent = '—';
-      if (loadError) loadError.textContent = error.message;
+      if (listEl.children.length && !/Loading/i.test(listEl.textContent || '')) {
+        if (loadError) loadError.textContent = 'Showing saved data. ' + error.message;
+      } else {
+        listEl.innerHTML = '<div class="alert alert-error">' + esc(error.message) + '</div>';
+        if (countEl) countEl.textContent = '-';
+        if (loadError) loadError.textContent = error.message;
+      }
     }
   }
 
