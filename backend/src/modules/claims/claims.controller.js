@@ -1,6 +1,9 @@
+const path = require('path');
+const fs = require('fs');
 const { query } = require('../../config/db');
 const { sendSuccess } = require('../../utils/response');
 const { AppError } = require('../../middlewares/error.middleware');
+const proofUpload = require('../../middlewares/proof-upload.middleware');
 
 const parseId = (value) => {
   if (!/^\d+$/.test(String(value || ''))) return null;
@@ -10,7 +13,9 @@ const parseId = (value) => {
 
 const CLAIM_ACCESS_SQL = `
   SELECT c.*, fi.title AS item_title, fi.status AS item_status, fi.finder_id,
-         u.full_name AS claimant_name
+         u.full_name AS claimant_name,
+         EXISTS (SELECT 1 FROM claim_proofs cp WHERE cp.claim_id = c.id)
+         AND c.status = 'pending' AS verification_bundle
   FROM claims c
   JOIN found_items fi ON c.found_item_id = fi.id
   JOIN users u ON u.id = c.claimant_id
@@ -30,6 +35,17 @@ function canAccessClaim(claim, user) {
   return user.role === 'admin' || claim.claimant_id === user.id || claim.finder_id === user.id;
 }
 
+async function removeUploadedProof(file) {
+  if (!file || !file.path) return;
+  try {
+    await fs.promises.unlink(file.path);
+  } catch (error) {
+    if (error.code !== 'ENOENT') {
+      console.error('[Upload] Could not remove rejected proof file:', error.message);
+    }
+  }
+}
+
 /**
  * Submit a claim for a found item
  */
@@ -42,9 +58,12 @@ const submitClaim = async (req, res, next) => {
       return next(new AppError('Found item ID and claim statement are required', 400));
     }
 
-    const itemRes = await query('SELECT id, finder_id FROM found_items WHERE id = $1', [found_item_id]);
+    const itemRes = await query('SELECT id, finder_id, status FROM found_items WHERE id = $1', [found_item_id]);
     if (itemRes.rowCount === 0) {
       return next(new AppError('Found item not found', 404));
+    }
+    if (!['active', 'matched'].includes(itemRes.rows[0].status)) {
+      return next(new AppError('This found item is not accepting claims', 409));
     }
     if (itemRes.rows[0].finder_id === claimant_id) {
       return next(new AppError('You cannot claim an item you reported as found', 400));
@@ -143,27 +162,34 @@ const uploadClaimProof = async (req, res, next) => {
     const user_id = req.user.id;
     const { description } = req.body;
 
-    if (!claim_id) return next(new AppError('Invalid claim id', 400));
+    if (!claim_id) {
+      await removeUploadedProof(req.file);
+      return next(new AppError('Invalid claim id', 400));
+    }
     if (!req.file) {
       return next(new AppError('Proof file is required', 400));
     }
 
     const claim = await loadClaimOrThrow(claim_id, next);
-    if (!claim) return;
+    if (!claim) {
+      await removeUploadedProof(req.file);
+      return;
+    }
 
     if (claim.claimant_id !== user_id && req.user.role !== 'admin') {
+      await removeUploadedProof(req.file);
       return next(new AppError('You are not authorized to upload proof for this claim', 403));
     }
     if (['verified', 'rejected'].includes(claim.status)) {
+      await removeUploadedProof(req.file);
       return next(new AppError('Proof cannot be added after a decision has been made', 409));
     }
 
-    const fileUrl = `/uploads/${req.file.filename}`;
     const result = await query(
       `INSERT INTO claim_proofs (claim_id, file_url, file_type, description)
        VALUES ($1, $2, $3, $4)
        RETURNING *`,
-      [claim_id, fileUrl, req.file.mimetype, description || null]
+      [claim_id, `private:${req.file.filename}`, req.file.mimetype, description || null]
     );
 
     return sendSuccess(res, {
@@ -172,6 +198,7 @@ const uploadClaimProof = async (req, res, next) => {
       data: result.rows[0]
     });
   } catch (error) {
+    await removeUploadedProof(req.file);
     next(error);
   }
 };
@@ -205,6 +232,46 @@ const getClaimProofs = async (req, res, next) => {
   }
 };
 
+const getClaimProofFile = async (req, res, next) => {
+  try {
+    const claim_id = parseId(req.params.id);
+    const proof_id = parseId(req.params.proofId);
+    if (!claim_id || !proof_id) return next(new AppError('Invalid proof id', 400));
+
+    const claim = await loadClaimOrThrow(claim_id, next);
+    if (!claim) return;
+    if (!canAccessClaim(claim, req.user)) {
+      return next(new AppError('You are not authorized to view these proofs', 403));
+    }
+
+    const result = await query(
+      'SELECT file_url, file_type FROM claim_proofs WHERE id = $1 AND claim_id = $2',
+      [proof_id, claim_id]
+    );
+    if (result.rowCount === 0) return next(new AppError('Proof file not found', 404));
+
+    const fileUrl = result.rows[0].file_url;
+    const fileName = fileUrl.startsWith('private:')
+      ? fileUrl.slice('private:'.length)
+      : path.basename(fileUrl);
+    if (!fileName || path.basename(fileName) !== fileName) {
+      return next(new AppError('Proof file not found', 404));
+    }
+
+    const directory = fileUrl.startsWith('private:')
+      ? proofUpload.directory
+      : path.resolve(__dirname, '../../../uploads');
+    res.set('Cache-Control', 'private, no-store');
+    res.set('X-Content-Type-Options', 'nosniff');
+    res.type(result.rows[0].file_type || 'application/octet-stream');
+    return res.sendFile(path.join(directory, fileName), (error) => {
+      if (error) next(error);
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 /**
  * Review claim status (Admin or Item Finder).
  */
@@ -225,6 +292,22 @@ const updateClaimStatus = async (req, res, next) => {
     const isFinder = claim.finder_id === reviewer_id;
     if (req.user.role !== 'admin' && !isFinder) {
       return next(new AppError('Only admin or the item finder can review this claim', 403));
+    }
+    const bundle = await query(
+      `SELECT
+         c.status = 'pending'
+         AND EXISTS (SELECT 1 FROM claim_proofs cp WHERE cp.claim_id = c.id) AS is_verification_bundle
+       FROM claims c
+       WHERE c.id = $1`,
+      [claim_id]
+    );
+    if (bundle.rows[0] && bundle.rows[0].is_verification_bundle) {
+      return next(new AppError(
+        req.user.role === 'admin'
+          ? 'Review this combined request from Admin Pending Actions'
+          : 'This ownership request is awaiting Admin document review',
+        409
+      ));
     }
     if (claim.status === 'verified' || claim.status === 'rejected') {
       return next(new AppError(`This claim has already been ${claim.status}`, 409));
@@ -354,6 +437,7 @@ module.exports = {
   getClaimById,
   uploadClaimProof,
   getClaimProofs,
+  getClaimProofFile,
   updateClaimStatus,
   openDispute
 };

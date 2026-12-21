@@ -10,6 +10,7 @@ const chatRoutes = require('../modules/chat/chat.routes');
 const notificationsRoutes = require('../modules/notifications/notifications.routes');
 const adminRoutes = require('../modules/admin/admin.routes');
 const aiRoutes = require('../modules/ai/ai.routes');
+const realtimeRoutes = require('../modules/realtime/realtime.routes');
 
 // Health check endpoint
 router.get('/health', (req, res) => {
@@ -19,6 +20,8 @@ router.get('/health', (req, res) => {
     timestamp: new Date().toISOString()
   });
 });
+
+router.use('/events', realtimeRoutes);
 
 // Phase 1: Authentication
 router.use('/auth', authRoutes);

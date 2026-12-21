@@ -3,10 +3,12 @@ const router = express.Router();
 const itemsController = require('./items.controller');
 const { authenticate, authorize } = require('../../middlewares/auth.middleware');
 const upload = require('../../middlewares/upload.middleware');
+const proofUpload = require('../../middlewares/proof-upload.middleware');
 
 // Found items
 router.get('/found', itemsController.getFoundItems);
 router.get('/found/mine', authenticate, authorize('finder'), itemsController.getFoundItemsMine);
+router.post('/found/:id/verification-request', authenticate, authorize('item_owner'), proofUpload('proof'), itemsController.requestOwnershipVerification);
 router.get('/found/:id/location', authenticate, itemsController.getFoundItemLocation);
 router.get('/found/:id', authenticate, itemsController.getFoundItemById);
 router.post('/found', authenticate, authorize('finder'), upload.single('photo'), itemsController.createFoundItem);
@@ -23,6 +25,6 @@ router.delete('/lost/:id', authenticate, authorize('item_owner'), itemsControlle
 router.patch('/lost/:id/status', authenticate, authorize('item_owner'), itemsController.updateLostReportStatus);
 
 // Location request
-router.post('/:id/request-location', authenticate, itemsController.requestLocation);
+router.post('/:id/request-location', authenticate, authorize('item_owner'), itemsController.requestLocation);
 
 module.exports = router;

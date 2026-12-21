@@ -54,7 +54,8 @@ Once you review this plan, we will implement each phase sequentially:
 - **Tables covered**: `categories`, `users`
 - **Implemented**:
   - [x] `GET /api/v1/categories` (Public list of active categories)
-  - [x] `POST /api/v1/categories` (Admin-only category creation)
+  - [x] `POST /api/v1/categories` (Admin-only category creation; slug is generated from the name when omitted)
+  - [x] `GET /api/v1/admin/categories`, `PATCH /api/v1/categories/:id`, `DELETE /api/v1/categories/:id` (Admin category management)
   - [x] `GET /api/v1/users/profile` (Get logged-in user profile)
   - [x] `PUT /api/v1/users/profile` (Update name, phone, avatar)
 
@@ -70,7 +71,8 @@ Once you review this plan, we will implement each phase sequentially:
   - [x] `GET /api/v1/items/lost` (Browse lost item reports with search & category filter)
   - [x] `GET /api/v1/items/lost/mine`, `PUT /api/v1/items/lost/:id`, `DELETE /api/v1/items/lost/:id`, `PATCH /api/v1/items/lost/:id/status` (`active â†’ recovered`)
   - [x] `POST /api/v1/items/lost` (Owner submits lost report with optional photo upload)
-  - [x] `POST /api/v1/items/:id/request-location` (Request exact location reveal; duplicate open request â†’ 409)
+  - [x] `POST /api/v1/items/:id/request-location` (Item-owner only; rejected requests can be resubmitted after a 20-second cooldown)
+  - [x] Admin location decisions remain in the moderation queue and can be changed later; approved requests synchronize the found item's exact-location access
 
 ### Phase 4: Claims, Proofs & Dispute System (Target: 80% - Completed âœ…)
 - **Tables covered**: `claims`, `claim_proofs`, `disputes`, `listing_reports`
@@ -91,6 +93,7 @@ Once you review this plan, we will implement each phase sequentially:
   - [x] `GET /api/v1/notifications`, `PATCH /api/v1/notifications/:id/read`, `PATCH /api/v1/notifications/read-all`
   - [x] `GET /api/v1/admin/pending-cases`, `GET /api/v1/admin/audit-logs`
   - [x] `PATCH /api/v1/admin/chat-permissions/:id`, `PATCH /api/v1/admin/location-requests/:id`
+  - [x] `GET /api/v1/events` (authenticated SSE invalidation stream; panels refresh their own authorized data without a full-page reload)
 
 ### Phase 6: Admin Map (Completed âœ…)
 - **Tables covered**: `found_items`, `lost_reports`
@@ -98,6 +101,8 @@ Once you review this plan, we will implement each phase sequentially:
   - [x] `GET /api/v1/admin/map-points` (found + lost reports with coordinates)
   - [x] Admin panel `map.html` with Leaflet + OpenStreetMap markers and filters
   - [x] No external map API key required
+  - [x] `POST /api/v1/users/live-location/start`, `POST /api/v1/users/live-location`, `DELETE /api/v1/users/live-location`; sharing starts after sign-in only when browser permission is granted and stops on sign-out or manual opt-out
+  - [x] `GET /api/v1/admin/live-locations` is Admin-only; live locations are held in memory, expire after 2 minutes without updates, and are rendered as browser-side markers on a fixed Dhaka-area view (tile requests do not include GPS coordinates)
 
 ### Frontend panels (Phases 0â€“3, Completed âœ…)
 - `finder/` served on **5501**, `item_owner/` on **5502** (mirrors `admin/server.js`).
@@ -105,7 +110,7 @@ Once you review this plan, we will implement each phase sequentially:
 - Auth (sign in / up / forgot / reset), dashboards, profile, notifications.
 - Post found / lost forms with Leaflet + OSM pin picker and photo preview.
 - My posts: edit, delete, mark returned / recovered.
-- Gated item detail: claim + state, chat request + approval state, location request + approved pin, listing report.
+- Gated item detail: one combined ownership-verification submission with required private evidence and a required reason for chat/location access, followed by one Admin decision; listing reports remain separate.
 - Password-reset links route to the correct panel (`panel: 'finder' | 'item_owner'`).
 - `CLIENT_ORIGIN` accepts a comma-separated list: `http://localhost:5500,http://localhost:5501,http://localhost:5502`.
 

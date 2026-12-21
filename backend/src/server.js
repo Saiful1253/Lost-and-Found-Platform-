@@ -1,6 +1,7 @@
 require('dotenv').config();
 const app = require('./app');
 const { query, pool } = require('./config/db');
+const { closeAll: closeLiveClients } = require('./realtime/eventHub');
 
 const PORT = process.env.PORT || 5000;
 
@@ -22,6 +23,7 @@ async function startServer() {
     // Graceful Shutdown
     const shutdown = async (signal) => {
       console.log(`\n[Server] Received ${signal}. Shutting down gracefully...`);
+      closeLiveClients();
       server.close(async () => {
         console.log('[Server] HTTP server closed.');
         await pool.end();

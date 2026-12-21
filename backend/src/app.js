@@ -6,6 +6,7 @@ const path = require('path');
 
 const apiRoutes = require('./routes');
 const { notFoundHandler, errorHandler } = require('./middlewares/error.middleware');
+const { publishDataChanged } = require('./realtime/eventHub');
 
 const app = express();
 
@@ -34,6 +35,21 @@ if (process.env.NODE_ENV === 'development') {
 // Request Body Parsers
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+
+app.use((req, res, next) => {
+  res.once('finish', () => {
+    if (
+      req.user &&
+      ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method) &&
+      !req.path.startsWith('/api/v1/users/live-location') &&
+      res.statusCode >= 200 &&
+      res.statusCode < 300
+    ) {
+      publishDataChanged();
+    }
+  });
+  next();
+});
 
 // Static directory for uploaded files (photos, proofs)
 app.use('/uploads', express.static(path.resolve(__dirname, '../uploads')));

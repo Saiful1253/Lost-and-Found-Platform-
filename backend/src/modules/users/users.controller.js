@@ -2,6 +2,11 @@
 const { sendSuccess } = require('../../utils/response');
 const { AppError } = require('../../middlewares/error.middleware');
 const bcrypt = require('bcryptjs');
+const {
+  startLiveLocationSession: createLiveLocationSession,
+  setLiveLocation,
+  removeLiveLocation
+} = require('../../realtime/eventHub');
 
 /**
  * Get logged-in user's profile
@@ -97,4 +102,45 @@ const uploadAvatar = async (req, res, next) => {
   } catch (error) { next(error); }
 };
 
-module.exports = { getProfile, updateProfile, changePassword, uploadAvatar };
+const updateLiveLocation = (req, res, next) => {
+  const { latitude, longitude, share_session_id: shareSessionId } = req.body || {};
+  if (
+    typeof shareSessionId !== 'string' ||
+    !/^[a-f0-9]{48}$/.test(shareSessionId) ||
+    typeof latitude !== 'number' ||
+    !Number.isFinite(latitude) ||
+    latitude < -90 ||
+    latitude > 90 ||
+    typeof longitude !== 'number' ||
+    !Number.isFinite(longitude) ||
+    longitude < -180 ||
+    longitude > 180
+  ) {
+    return next(new AppError('Valid latitude and longitude are required', 400));
+  }
+
+  if (!setLiveLocation(req.user, latitude, longitude, shareSessionId)) {
+    return next(new AppError('Location sharing has been stopped. Start sharing again to continue.', 409));
+  }
+  return sendSuccess(res, { message: 'Live location updated' });
+};
+
+const startLiveLocationSharing = (req, res) => {
+  const shareSessionId = createLiveLocationSession(req.user.id);
+  return sendSuccess(res, { data: { share_session_id: shareSessionId } });
+};
+
+const stopLiveLocationSharing = (req, res) => {
+  removeLiveLocation(req.user.id);
+  return sendSuccess(res, { message: 'Live location sharing stopped' });
+};
+
+module.exports = {
+  getProfile,
+  updateProfile,
+  changePassword,
+  uploadAvatar,
+  startLiveLocationSharing,
+  updateLiveLocation,
+  stopLiveLocationSharing
+};

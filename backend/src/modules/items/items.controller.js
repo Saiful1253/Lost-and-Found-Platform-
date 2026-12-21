@@ -1,3 +1,4 @@
+const fs = require('fs');
 const { query, withTransaction } = require('../../config/db');
 const { sendSuccess } = require('../../utils/response');
 const { AppError } = require('../../middlewares/error.middleware');
@@ -56,7 +57,7 @@ const getFoundItems = async (req, res, next) => {
         (SELECT photo_url FROM item_photos WHERE found_item_id = fi.id AND is_primary = TRUE LIMIT 1) AS primary_photo_url
       FROM found_items fi
       LEFT JOIN categories c ON c.id = fi.category_id
-      WHERE fi.status = 'active'
+      WHERE fi.status IN ('active', 'matched')
     `;
     const params = [];
 
@@ -255,34 +256,250 @@ const createLostReport = async (req, res, next) => {
  */
 const requestLocation = async (req, res, next) => {
   try {
-    const found_item_id = req.params.id;
+    const found_item_id = parseId(req.params.id);
     const requester_id = req.user.id;
     const { reason } = req.body;
 
-    const itemRes = await query('SELECT id FROM found_items WHERE id = $1', [found_item_id]);
-    if (itemRes.rowCount === 0) {
-      return next(new AppError('Found item not found', 404));
-    }
+    if (!found_item_id) return next(new AppError('Invalid item id', 400));
 
-    const result = await query(
-      `INSERT INTO location_requests (found_item_id, requester_id, reason)
-       VALUES ($1, $2, $3)
-       ON CONFLICT (found_item_id, requester_id) DO NOTHING
-       RETURNING *`,
-      [found_item_id, requester_id, reason || null]
-    );
+    const submission = await withTransaction(async (client) => {
+      const item = await client.query(
+        'SELECT id, finder_id, status FROM found_items WHERE id = $1 FOR SHARE',
+        [found_item_id]
+      );
+      if (item.rowCount === 0) throw new AppError('Found item not found', 404);
+      if (item.rows[0].finder_id === requester_id) {
+        throw new AppError('You cannot request the location of your own item', 400);
+      }
+      if (item.rows[0].status !== 'active') {
+        throw new AppError('Location requests are only available for active items', 409);
+      }
 
-    if (result.rowCount === 0) {
-      return next(new AppError('You have already requested location access for this item', 409));
-    }
+      const existing = await client.query(
+        `SELECT id, status,
+                CASE WHEN reviewed_at IS NULL THEN 0
+                     ELSE GREATEST(0, CEIL(EXTRACT(EPOCH FROM
+                       (reviewed_at + INTERVAL '20 seconds' - now()))))::int
+                END AS retry_after_seconds
+         FROM location_requests
+         WHERE found_item_id = $1 AND requester_id = $2
+         FOR UPDATE`,
+        [found_item_id, requester_id]
+      );
+
+      if (existing.rowCount > 0) {
+        const previous = existing.rows[0];
+        if (previous.status === 'pending') {
+          throw new AppError('Your location request is already pending', 409);
+        }
+        if (previous.status === 'approved') {
+          throw new AppError('Location access has already been approved', 409);
+        }
+        if (previous.status === 'rejected' && previous.retry_after_seconds > 0) {
+          throw new AppError(`You can request again in ${previous.retry_after_seconds} seconds`, 429);
+        }
+
+        const retry = await client.query(
+          `UPDATE location_requests
+           SET reason = $1, status = 'pending', reviewed_by = NULL, reviewed_at = NULL,
+               review_note = NULL, created_at = now(), updated_at = now()
+           WHERE id = $2
+           RETURNING *`,
+          [reason || null, previous.id]
+        );
+        return { data: retry.rows[0], resubmitted: true };
+      }
+
+      const created = await client.query(
+        `INSERT INTO location_requests (found_item_id, requester_id, reason)
+         VALUES ($1, $2, $3)
+         ON CONFLICT (found_item_id, requester_id) DO NOTHING
+         RETURNING *`,
+        [found_item_id, requester_id, reason || null]
+      );
+      if (created.rowCount === 0) {
+        throw new AppError('Your location request is already being reviewed', 409);
+      }
+      return { data: created.rows[0], resubmitted: false };
+    });
 
     return sendSuccess(res, {
-      statusCode: 201,
-      message: 'Location request submitted for admin approval',
-      data: result.rows[0]
+      statusCode: submission.resubmitted ? 200 : 201,
+      message: submission.resubmitted
+        ? 'Location request resubmitted for admin approval'
+        : 'Location request submitted for admin approval',
+      data: submission.data
     });
   } catch (error) {
     next(error);
+  }
+};
+
+const requestOwnershipVerification = async (req, res, next) => {
+  const foundItemId = parseId(req.params.id);
+  const ownerId = req.user.id;
+  const statement = String(req.body.statement || '').trim();
+  const reason = String(req.body.reason || '').trim();
+  const description = String(req.body.proof_description || '').trim().slice(0, 255);
+  const discardProofUpload = async () => {
+    if (req.file && req.file.path) {
+      await fs.promises.unlink(req.file.path).catch((cleanupError) => {
+        console.error('[Upload] Could not remove proof after failed submission:', cleanupError.message);
+      });
+    }
+  };
+
+  if (!foundItemId) {
+    await discardProofUpload();
+    return next(new AppError('Invalid item id', 400));
+  }
+  if (!statement || statement.length < 15) {
+    await discardProofUpload();
+    return next(new AppError('Describe unique ownership details in at least 15 characters', 400));
+  }
+  if (statement.length > 2000) {
+    await discardProofUpload();
+    return next(new AppError('Ownership statement must be 2000 characters or fewer', 400));
+  }
+  if (!reason) {
+    await discardProofUpload();
+    return next(new AppError('Explain why you need chat and location access', 400));
+  }
+  if (reason.length > 1000) {
+    await discardProofUpload();
+    return next(new AppError('Access request reason must be 1000 characters or fewer', 400));
+  }
+  if (!req.file) {
+    return next(new AppError('Upload an ownership proof file to continue', 400));
+  }
+
+  try {
+    const submission = await withTransaction(async (client) => {
+      const itemRes = await client.query(
+        'SELECT id, finder_id, status, is_location_public FROM found_items WHERE id = $1 FOR UPDATE',
+        [foundItemId]
+      );
+      if (itemRes.rowCount === 0) throw new AppError('Found item not found', 404);
+      const item = itemRes.rows[0];
+      if (item.finder_id === ownerId) {
+        throw new AppError('You cannot request ownership of your own found item', 400);
+      }
+      if (item.status !== 'active') {
+        throw new AppError('This item is not accepting ownership requests', 409);
+      }
+
+      const existingClaim = await client.query(
+        `SELECT c.id, c.status,
+          (SELECT COUNT(*)::int FROM claim_proofs cp WHERE cp.claim_id = c.id) AS proof_count
+         FROM claims c
+         WHERE c.found_item_id = $1 AND c.claimant_id = $2
+         FOR UPDATE`,
+        [foundItemId, ownerId]
+      );
+      let claimId;
+      if (existingClaim.rowCount > 0) {
+        const claim = existingClaim.rows[0];
+        if (claim.status !== 'pending') {
+          throw new AppError(`Your existing claim is ${claim.status} and cannot be resubmitted`, 409);
+        }
+        if (claim.proof_count > 0) {
+          throw new AppError('Your ownership verification request is already pending', 409);
+        }
+        claimId = claim.id;
+        await client.query(
+          'UPDATE claims SET statement = $1, updated_at = now() WHERE id = $2',
+          [statement, claimId]
+        );
+      } else {
+        const createdClaim = await client.query(
+          `INSERT INTO claims (found_item_id, claimant_id, statement)
+           VALUES ($1, $2, $3)
+           RETURNING id`,
+          [foundItemId, ownerId, statement]
+        );
+        claimId = createdClaim.rows[0].id;
+      }
+
+      await client.query(
+        `INSERT INTO claim_proofs (claim_id, file_url, file_type, description)
+         VALUES ($1, $2, $3, $4)`,
+        [claimId, `private:${req.file.filename}`, req.file.mimetype, description || null]
+      );
+
+      const chatPermission = await client.query(
+        `SELECT id, status FROM chat_permissions
+         WHERE found_item_id = $1 AND owner_id = $2
+         FOR UPDATE`,
+        [foundItemId, ownerId]
+      );
+      if (chatPermission.rowCount === 0) {
+        await client.query(
+          `INSERT INTO chat_permissions (finder_id, owner_id, found_item_id, requested_by)
+           VALUES ($1, $2, $3, $2)`,
+          [item.finder_id, ownerId, foundItemId]
+        );
+      } else if (['rejected', 'expired'].includes(chatPermission.rows[0].status)) {
+        await client.query(
+          `UPDATE chat_permissions
+           SET status = 'pending', requested_by = $1, reviewed_by = NULL,
+               reviewed_at = NULL, review_note = NULL, created_at = now(), updated_at = now()
+           WHERE id = $2`,
+          [ownerId, chatPermission.rows[0].id]
+        );
+      }
+
+      const locationRequest = await client.query(
+        `SELECT id, status,
+          CASE WHEN reviewed_at IS NULL THEN 0
+               ELSE GREATEST(0, CEIL(EXTRACT(EPOCH FROM
+                 (reviewed_at + INTERVAL '20 seconds' - now()))))::int
+          END AS retry_after_seconds
+         FROM location_requests
+         WHERE found_item_id = $1 AND requester_id = $2
+         FOR UPDATE`,
+        [foundItemId, ownerId]
+      );
+      if (locationRequest.rowCount === 0 && !item.is_location_public) {
+        await client.query(
+          `INSERT INTO location_requests (found_item_id, requester_id, reason)
+           VALUES ($1, $2, $3)`,
+          [foundItemId, ownerId, reason || null]
+        );
+      } else if (locationRequest.rowCount > 0) {
+        const request = locationRequest.rows[0];
+        if (['rejected', 'expired'].includes(request.status) && !item.is_location_public) {
+          if (request.retry_after_seconds > 0) {
+            throw new AppError(`You can request again in ${request.retry_after_seconds} seconds`, 429);
+          }
+          await client.query(
+            `UPDATE location_requests
+             SET reason = $1, status = 'pending', reviewed_by = NULL, reviewed_at = NULL,
+                 review_note = NULL, created_at = now(), updated_at = now()
+             WHERE id = $2`,
+            [reason || null, request.id]
+          );
+        }
+      }
+
+      await client.query(
+        `INSERT INTO notifications (user_id, type, title, body, related_type, related_id)
+         VALUES ($1, 'claim_submitted', 'Ownership verification requested',
+                 'An item owner submitted ownership evidence for your found item.',
+                 'found_item', $2)`,
+        [item.finder_id, foundItemId]
+      );
+
+      return { claim_id: claimId, found_item_id: foundItemId };
+    });
+
+    return sendSuccess(res, {
+      statusCode: 201,
+      message: 'Ownership, chat, and location requests sent together for Admin review',
+      data: submission
+    });
+  } catch (error) {
+    await discardProofUpload();
+    return next(error);
   }
 };
 
@@ -314,6 +531,10 @@ const getFoundItemById = async (req, res, next) => {
          (SELECT lr.status::text FROM location_requests lr
            WHERE lr.found_item_id = fi.id AND lr.requester_id = $2
            ORDER BY lr.created_at DESC LIMIT 1) AS location_request_status,
+         (SELECT lr.reviewed_at + INTERVAL '20 seconds' FROM location_requests lr
+           WHERE lr.found_item_id = fi.id AND lr.requester_id = $2
+             AND lr.status IN ('rejected', 'expired') AND lr.reviewed_at IS NOT NULL
+           ORDER BY lr.created_at DESC LIMIT 1) AS location_request_retry_at,
          (SELECT c.status::text FROM claims c
            WHERE c.found_item_id = fi.id AND c.claimant_id = $2
            ORDER BY c.created_at DESC LIMIT 1) AS my_claim_status,
@@ -331,7 +552,7 @@ const getFoundItemById = async (req, res, next) => {
           FROM item_photos p WHERE p.found_item_id = fi.id) AS photos
        FROM found_items fi
        LEFT JOIN categories c ON c.id = fi.category_id
-       WHERE fi.id = $1 AND fi.status <> 'removed'
+       WHERE fi.id = $1 AND (fi.status <> 'removed' OR fi.finder_id = $2)
          AND (fi.status IN ('active', 'matched') OR fi.finder_id = $2)`,
       [id, req.user.id]
     );
@@ -367,7 +588,7 @@ const getFoundItemLocation = async (req, res, next) => {
       `SELECT fi.id, fi.latitude::float8 AS latitude, fi.longitude::float8 AS longitude,
               fi.is_location_public, (fi.finder_id = $2) AS is_own
        FROM found_items fi
-       WHERE fi.id = $1 AND fi.status <> 'removed'
+       WHERE fi.id = $1 AND (fi.status <> 'removed' OR fi.finder_id = $2)
          AND (fi.status IN ('active', 'matched') OR fi.finder_id = $2)`,
       [id, req.user.id]
     );
@@ -411,7 +632,7 @@ const getFoundItemsMine = async (req, res, next) => {
          (SELECT COUNT(*)::int FROM claims cl WHERE cl.found_item_id = fi.id) AS claim_count
        FROM found_items fi
        LEFT JOIN categories c ON c.id = fi.category_id
-       WHERE fi.finder_id = $1 AND fi.status <> 'removed'
+       WHERE fi.finder_id = $1
        ORDER BY fi.created_at DESC`,
       [finderId]
     );
@@ -546,24 +767,36 @@ const updateFoundItemStatus = async (req, res, next) => {
       return next(new AppError('Status can only be set to returned', 400));
     }
 
-    const owner = await query('SELECT id, finder_id, status FROM found_items WHERE id = $1', [id]);
-    if (owner.rowCount === 0) {
-      return next(new AppError('Found item not found', 404));
-    }
-    if (owner.rows[0].finder_id !== req.user.id) {
-      return next(new AppError('You can only update your own found posts', 403));
-    }
-    if (!['active', 'matched'].includes(owner.rows[0].status)) {
-      return next(new AppError('Only an active post can be marked as returned', 400));
-    }
+    const result = await withTransaction(async (client) => {
+      const owner = await client.query(
+        'SELECT id, finder_id, status FROM found_items WHERE id = $1 FOR UPDATE',
+        [id]
+      );
+      if (owner.rowCount === 0) throw new AppError('Found item not found', 404);
+      if (owner.rows[0].finder_id !== req.user.id) {
+        throw new AppError('You can only update your own found posts', 403);
+      }
+      if (!['active', 'matched'].includes(owner.rows[0].status)) {
+        throw new AppError('Only an active post can be marked as returned', 400);
+      }
 
-    const result = await query(
-      `UPDATE found_items SET status = 'returned', updated_at = now()
-       WHERE id = $1 RETURNING *`,
-      [id]
-    );
+      const verifiedClaim = await client.query(
+        `SELECT id FROM claims WHERE found_item_id = $1 AND status = 'verified' LIMIT 1`,
+        [id]
+      );
+      if (verifiedClaim.rowCount === 0) {
+        throw new AppError('Verify an ownership claim before confirming the handover', 409);
+      }
 
-    return sendSuccess(res, { message: 'Item marked as returned', data: result.rows[0] });
+      const updated = await client.query(
+        `UPDATE found_items SET status = 'returned', updated_at = now()
+         WHERE id = $1 RETURNING *`,
+        [id]
+      );
+      return updated.rows[0];
+    });
+
+    return sendSuccess(res, { message: 'Item handover confirmed and marked as returned', data: result });
   } catch (error) {
     next(error);
   }
@@ -582,7 +815,7 @@ const getLostReportsMine = async (req, res, next) => {
           WHERE lost_report_id = lr.id AND is_primary = TRUE LIMIT 1) AS primary_photo_url
        FROM lost_reports lr
        LEFT JOIN categories c ON c.id = lr.category_id
-       WHERE lr.owner_id = $1 AND lr.status <> 'removed'
+       WHERE lr.owner_id = $1
        ORDER BY lr.created_at DESC`,
       [ownerId]
     );
@@ -698,24 +931,28 @@ const updateLostReportStatus = async (req, res, next) => {
       return next(new AppError('Status can only be set to recovered', 400));
     }
 
-    const owner = await query('SELECT id, owner_id, status FROM lost_reports WHERE id = $1', [id]);
-    if (owner.rowCount === 0) {
-      return next(new AppError('Lost report not found', 404));
-    }
-    if (owner.rows[0].owner_id !== req.user.id) {
-      return next(new AppError('You can only update your own lost reports', 403));
-    }
-    if (!['active', 'matched'].includes(owner.rows[0].status)) {
-      return next(new AppError('Only an active report can be marked as recovered', 400));
-    }
+    const result = await withTransaction(async (client) => {
+      const owner = await client.query(
+        'SELECT id, owner_id, status FROM lost_reports WHERE id = $1 FOR UPDATE',
+        [id]
+      );
+      if (owner.rowCount === 0) throw new AppError('Lost report not found', 404);
+      if (owner.rows[0].owner_id !== req.user.id) {
+        throw new AppError('You can only update your own lost reports', 403);
+      }
+      if (!['active', 'matched'].includes(owner.rows[0].status)) {
+        throw new AppError('Only an active report can be marked as recovered', 400);
+      }
 
-    const result = await query(
-      `UPDATE lost_reports SET status = 'recovered', updated_at = now()
-       WHERE id = $1 RETURNING *`,
-      [id]
-    );
+      const updated = await client.query(
+        `UPDATE lost_reports SET status = 'recovered', updated_at = now()
+         WHERE id = $1 RETURNING *`,
+        [id]
+      );
+      return updated.rows[0];
+    });
 
-    return sendSuccess(res, { message: 'Report marked as recovered', data: result.rows[0] });
+    return sendSuccess(res, { message: 'Report marked as recovered', data: result });
   } catch (error) {
     next(error);
   }
@@ -736,5 +973,6 @@ module.exports = {
   updateLostReport,
   deleteLostReport,
   updateLostReportStatus,
-  requestLocation
+  requestLocation,
+  requestOwnershipVerification
 };

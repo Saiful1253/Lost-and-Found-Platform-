@@ -1,12 +1,125 @@
 ﻿const { query, withTransaction } = require('../../config/db');
 const { sendSuccess } = require('../../utils/response');
 const { AppError } = require('../../middlewares/error.middleware');
+const { getLiveLocations: readLiveLocations } = require('../../realtime/eventHub');
+
+const listingStatuses = new Set(['draft', 'active', 'matched', 'returned', 'recovered', 'archived', 'removed']);
+const dateOnlyPattern = /^\d{4}-\d{2}-\d{2}$/;
+
+function parseNonNegativeInteger(value, name) {
+  if (!/^\d+$/.test(String(value))) throw new AppError(`${name} must be a non-negative integer`, 400);
+  const parsed = Number(value);
+  if (!Number.isSafeInteger(parsed)) throw new AppError(`${name} is outside the supported range`, 400);
+  return parsed;
+}
+
+function parsePositiveInteger(value, name) {
+  const parsed = parseNonNegativeInteger(value, name);
+  if (parsed < 1) throw new AppError(`${name} must be a positive integer`, 400);
+  return parsed;
+}
+
+function parseAdminListingFilters(queryParams) {
+  const { status, search, category_id, date_from, date_to } = queryParams;
+  const limitValue = queryParams.limit === undefined ? 25 : parsePositiveInteger(queryParams.limit, 'limit');
+  const offsetValue = queryParams.offset === undefined ? 0 : parseNonNegativeInteger(queryParams.offset, 'offset');
+  const categoryId = category_id === undefined || category_id === '' ? null : parsePositiveInteger(category_id, 'category_id');
+
+  if (limitValue > 100) {
+    throw new AppError('limit must be an integer between 1 and 100', 400);
+  }
+  if (status && !listingStatuses.has(status)) {
+    throw new AppError('Invalid listing status', 400);
+  }
+  if (search !== undefined && typeof search !== 'string') {
+    throw new AppError('search must be a string', 400);
+  }
+  if (typeof search === 'string' && search.length > 200) {
+    throw new AppError('search must be 200 characters or fewer', 400);
+  }
+  for (const [name, value] of [['date_from', date_from], ['date_to', date_to]]) {
+    if (value) {
+      const parsed = new Date(`${value}T00:00:00Z`);
+      if (!dateOnlyPattern.test(value) || Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value) {
+        throw new AppError(`${name} must be a valid date (YYYY-MM-DD)`, 400);
+      }
+    }
+  }
+  if (date_from && date_to && date_from > date_to) {
+    throw new AppError('date_from cannot be after date_to', 400);
+  }
+
+  return {
+    status: status || null,
+    search: search ? search.trim() : '',
+    categoryId,
+    dateFrom: date_from || null,
+    dateTo: date_to || null,
+    limit: limitValue,
+    offset: offsetValue
+  };
+}
+
+function addAdminListingFilters(filters, alias, dateColumn, searchColumns) {
+  const params = [];
+  const clauses = ['1=1'];
+  const bind = (value) => {
+    params.push(value);
+    return `$${params.length}`;
+  };
+
+  if (filters.status) clauses.push(`${alias}.status = ${bind(filters.status)}`);
+  if (filters.categoryId) clauses.push(`${alias}.category_id = ${bind(filters.categoryId)}`);
+  if (filters.dateFrom) clauses.push(`${alias}.${dateColumn} >= ${bind(filters.dateFrom)}`);
+  if (filters.dateTo) clauses.push(`${alias}.${dateColumn} <= ${bind(filters.dateTo)}`);
+  if (filters.search) {
+    const searchParam = bind(`%${filters.search}%`);
+    clauses.push(`(${searchColumns.map((column) => `${column} ILIKE ${searchParam}`).join(' OR ')})`);
+  }
+
+  return { params, where: clauses.join(' AND '), bind };
+}
 
 /**
  * Dashboard summary counts for admin overview
  */
 const getSummary = async (req, res, next) => {
   try {
+    const analyticsPeriods = {
+      day: {
+        start: "date_trunc('day', now())",
+        end: "date_trunc('hour', now())",
+        step: "INTERVAL '1 hour'",
+        bucket: "date_trunc('hour', created_at)",
+        labelFormat: 'FMHH12 AM'
+      },
+      week: {
+        start: "date_trunc('day', now()) - INTERVAL '6 days'",
+        end: "date_trunc('day', now())",
+        step: "INTERVAL '1 day'",
+        bucket: "date_trunc('day', created_at)",
+        labelFormat: 'Dy'
+      },
+      month: {
+        start: "date_trunc('day', now()) - INTERVAL '29 days'",
+        end: "date_trunc('day', now())",
+        step: "INTERVAL '1 day'",
+        bucket: "date_trunc('day', created_at)",
+        labelFormat: 'FMDD Mon'
+      },
+      year: {
+        start: "date_trunc('month', now()) - INTERVAL '11 months'",
+        end: "date_trunc('month', now())",
+        step: "INTERVAL '1 month'",
+        bucket: "date_trunc('month', created_at)",
+        labelFormat: 'Mon YY'
+      }
+    };
+    const requestedPeriod = req.query.period;
+    const periodKey = Object.prototype.hasOwnProperty.call(analyticsPeriods, requestedPeriod)
+      ? requestedPeriod
+      : 'week';
+    const period = analyticsPeriods[periodKey];
     const sql = `
       SELECT
         (SELECT COUNT(*)::int FROM users) AS total_users,
@@ -22,15 +135,48 @@ const getSummary = async (req, res, next) => {
         (SELECT COUNT(*)::int FROM claims WHERE status = 'verified') AS verified_claims,
         (SELECT COUNT(*)::int FROM claims WHERE status = 'rejected') AS rejected_claims,
         (SELECT COUNT(*)::int FROM claims WHERE status = 'disputed') AS disputed_claims,
+        (SELECT COUNT(*)::int FROM location_requests) AS total_location_requests,
         (SELECT COUNT(*)::int FROM location_requests WHERE status = 'pending') AS pending_location_requests,
+        (SELECT COUNT(*)::int FROM location_requests WHERE status IN ('pending', 'approved', 'rejected')) AS location_requests_in_queue,
+        (SELECT COUNT(*)::int FROM chat_permissions) AS total_chat_permissions,
         (SELECT COUNT(*)::int FROM chat_permissions WHERE status = 'pending') AS pending_chat_permissions,
+        (SELECT COUNT(*)::int FROM listing_reports) AS total_listing_reports,
         (SELECT COUNT(*)::int FROM listing_reports WHERE status = 'pending') AS pending_listing_reports,
+        (SELECT COUNT(*)::int FROM message_reports) AS total_message_reports,
         (SELECT COUNT(*)::int FROM message_reports WHERE status = 'pending') AS pending_message_reports,
+        (SELECT COUNT(*)::int FROM disputes) AS total_disputes,
         (SELECT COUNT(*)::int FROM disputes WHERE status = 'open') AS open_disputes,
-        (SELECT COUNT(*)::int FROM categories) AS total_categories
+        (SELECT COUNT(*)::int FROM categories) AS total_categories,
+        COALESCE((
+          SELECT json_agg(
+            json_build_object(
+              'label', to_char(buckets.bucket_start, '${period.labelFormat}'),
+              'lost_reports', COALESCE(lost.lost_count, 0),
+              'found_items', COALESCE(found.found_count, 0)
+            )
+            ORDER BY buckets.bucket_start
+          )
+          FROM generate_series(
+            ${period.start},
+            ${period.end},
+            ${period.step}
+          ) AS buckets(bucket_start)
+          LEFT JOIN (
+            SELECT ${period.bucket} AS bucket_start, COUNT(*)::int AS lost_count
+            FROM lost_reports
+            WHERE created_at >= ${period.start} AND created_at <= now()
+            GROUP BY 1
+          ) lost ON lost.bucket_start = buckets.bucket_start
+          LEFT JOIN (
+            SELECT ${period.bucket} AS bucket_start, COUNT(*)::int AS found_count
+            FROM found_items
+            WHERE created_at >= ${period.start} AND created_at <= now()
+            GROUP BY 1
+          ) found ON found.bucket_start = buckets.bucket_start
+        ), '[]'::json) AS analytics_activity
     `;
     const result = await query(sql);
-    return sendSuccess(res, { data: result.rows[0] });
+    return sendSuccess(res, { data: { ...result.rows[0], analytics_period: periodKey } });
   } catch (error) {
     next(error);
   }
@@ -56,11 +202,22 @@ const getPendingCases = async (req, res, next) => {
           u.role::text AS user_role,
           finder.full_name AS finder_name,
           finder.email AS finder_email,
-          c.statement AS detail
+          CONCAT_WS(E'\n\n',
+            'Ownership statement: ' || c.statement,
+            CASE WHEN NULLIF(BTRIM(lr.reason), '') IS NOT NULL
+              THEN 'Access request reason: ' || lr.reason END
+          ) AS detail,
+          (SELECT COUNT(*)::int FROM claim_proofs cp WHERE cp.claim_id = c.id) AS proof_count,
+          c.status = 'pending'
+            AND EXISTS (SELECT 1 FROM claim_proofs cp WHERE cp.claim_id = c.id) AS verification_bundle
         FROM claims c
         JOIN found_items fi ON fi.id = c.found_item_id
         JOIN users u ON u.id = c.claimant_id
         JOIN users finder ON finder.id = fi.finder_id
+        LEFT JOIN location_requests lr
+          ON lr.found_item_id = c.found_item_id
+          AND lr.requester_id = c.claimant_id
+          AND lr.status = 'pending'
         WHERE c.status IN ('pending','disputed')
 
         UNION ALL
@@ -78,12 +235,21 @@ const getPendingCases = async (req, res, next) => {
           u.role::text,
           finder.full_name,
           finder.email,
-          lr.reason
+          lr.reason,
+          0::int AS proof_count,
+          FALSE AS verification_bundle
         FROM location_requests lr
         JOIN found_items fi ON fi.id = lr.found_item_id
         JOIN users u ON u.id = lr.requester_id
         JOIN users finder ON finder.id = fi.finder_id
         WHERE lr.status = 'pending'
+          AND NOT EXISTS (
+            SELECT 1 FROM claims c
+            WHERE c.found_item_id = lr.found_item_id
+              AND c.claimant_id = lr.requester_id
+              AND c.status = 'pending'
+              AND EXISTS (SELECT 1 FROM claim_proofs cp WHERE cp.claim_id = c.id)
+          )
 
         UNION ALL
 
@@ -100,12 +266,21 @@ const getPendingCases = async (req, res, next) => {
           u.role::text,
           finder.full_name,
           finder.email,
-          cp.review_note
+          cp.review_note,
+          0::int AS proof_count,
+          FALSE AS verification_bundle
         FROM chat_permissions cp
         JOIN found_items fi ON fi.id = cp.found_item_id
         JOIN users u ON u.id = cp.requested_by
         JOIN users finder ON finder.id = cp.finder_id
         WHERE cp.status = 'pending'
+          AND NOT EXISTS (
+            SELECT 1 FROM claims c
+            WHERE c.found_item_id = cp.found_item_id
+              AND c.claimant_id = cp.owner_id
+              AND c.status = 'pending'
+              AND EXISTS (SELECT 1 FROM claim_proofs proof WHERE proof.claim_id = c.id)
+          )
 
         UNION ALL
 
@@ -122,7 +297,9 @@ const getPendingCases = async (req, res, next) => {
           u.role::text,
           NULL::varchar AS finder_name,
           NULL::varchar AS finder_email,
-          COALESCE(r.details, r.reason) AS detail
+          COALESCE(r.details, r.reason) AS detail,
+          0::int AS proof_count,
+          FALSE AS verification_bundle
         FROM listing_reports r
         JOIN users u ON u.id = r.reporter_id
         LEFT JOIN found_items fi ON r.target_type = 'found_item' AND fi.id = r.target_id
@@ -144,7 +321,9 @@ const getPendingCases = async (req, res, next) => {
           u.role::text,
           NULL::varchar,
           NULL::varchar,
-          COALESCE(mr.details, mr.reason)
+          COALESCE(mr.details, mr.reason),
+          0::int,
+          FALSE
         FROM message_reports mr
         JOIN users u ON u.id = mr.reporter_id
         WHERE mr.status = 'pending'
@@ -164,7 +343,9 @@ const getPendingCases = async (req, res, next) => {
           u.role::text,
           finder.full_name,
           finder.email,
-          d.reason
+          d.reason,
+          0::int,
+          FALSE
         FROM disputes d
         JOIN users u ON u.id = d.raised_by
         JOIN claims c ON c.id = d.claim_id
@@ -175,7 +356,13 @@ const getPendingCases = async (req, res, next) => {
       ORDER BY created_at DESC
     `;
     const result = await query(sql);
-    return sendSuccess(res, { data: result.rows, meta: { total_pending: result.rowCount } });
+    const totalPending = result.rows.filter((row) =>
+      ['pending', 'disputed', 'open'].includes(row.status)
+    ).length;
+    return sendSuccess(res, {
+      data: result.rows,
+      meta: { total_pending: totalPending, total_cases: result.rowCount }
+    });
   } catch (error) {
     next(error);
   }
@@ -219,32 +406,69 @@ const getUsers = async (req, res, next) => {
  */
 const getFoundItemsAdmin = async (req, res, next) => {
   try {
-    const { status, search, limit = 100, offset = 0 } = req.query;
-    const params = [];
-    let where = 'WHERE 1=1';
-    if (status) { params.push(status); where += ` AND fi.status = $${params.length}`; }
-    if (search) {
-      params.push(`%${search}%`);
-      where += ` AND (fi.title ILIKE $${params.length} OR COALESCE(fi.description,'') ILIKE $${params.length} OR u.full_name ILIKE $${params.length} OR u.email ILIKE $${params.length})`;
+    const filters = parseAdminListingFilters(req.query);
+    const listingFilters = addAdminListingFilters(
+      filters,
+      'fi',
+      'date_found',
+      ['fi.title', "COALESCE(fi.description, '')", 'u.full_name', 'u.email', "COALESCE(u.phone, '')", "COALESCE(fi.location_text, '')"]
+    );
+    const { params, bind } = listingFilters;
+    let where = listingFilters.where;
+    let claimsMin = null;
+    let claimsMax = null;
+    if (req.query.claims_min !== undefined && req.query.claims_min !== '') {
+      claimsMin = Number(req.query.claims_min);
+      if (!Number.isInteger(claimsMin) || claimsMin < 0) throw new AppError('claims_min must be a non-negative integer', 400);
     }
-    params.push(parseInt(limit, 10));
-    params.push(parseInt(offset, 10));
+    if (req.query.claims_max !== undefined && req.query.claims_max !== '') {
+      claimsMax = Number(req.query.claims_max);
+      if (!Number.isInteger(claimsMax) || claimsMax < 0) throw new AppError('claims_max must be a non-negative integer', 400);
+    }
+    if (claimsMin !== null && claimsMax !== null && claimsMin > claimsMax) {
+      throw new AppError('claims_min cannot be greater than claims_max', 400);
+    }
+    const claimsCount = '(SELECT COUNT(*)::int FROM claims cl WHERE cl.found_item_id = fi.id)';
+    if (claimsMin !== null) where += ` AND ${claimsCount} >= ${bind(claimsMin)}`;
+    if (claimsMax !== null) where += ` AND ${claimsCount} <= ${bind(claimsMax)}`;
+    const listParams = [...params];
+    listParams.push(filters.limit, filters.offset);
+    const countSql = `
+      SELECT COUNT(*)::int AS total
+      FROM found_items fi
+      JOIN users u ON u.id = fi.finder_id
+      WHERE ${where}
+    `;
     const sql = `
       SELECT
         fi.id, fi.title, fi.description, fi.date_found, fi.location_text, fi.latitude, fi.longitude,
         fi.status, fi.is_location_public, fi.created_at,
         fi.finder_id, u.full_name AS finder_name, u.email AS finder_email, u.phone AS finder_phone,
         c.name AS category_name,
-        (SELECT COUNT(*)::int FROM claims cl WHERE cl.found_item_id = fi.id) AS claims_count,
+        ${claimsCount} AS claims_count,
         (SELECT photo_url FROM item_photos ip WHERE ip.found_item_id = fi.id AND ip.is_primary = TRUE LIMIT 1) AS primary_photo_url
       FROM found_items fi
       JOIN users u ON u.id = fi.finder_id
       LEFT JOIN categories c ON c.id = fi.category_id
-      ${where}
+      WHERE ${where}
       ORDER BY fi.created_at DESC
-      LIMIT $${params.length - 1} OFFSET $${params.length}
+      LIMIT $${listParams.length - 1} OFFSET $${listParams.length}
     `;
-    const result = await query(sql, params);
+    const [result, countResult] = await Promise.all([query(sql, listParams), query(countSql, params)]);
+    return sendSuccess(res, {
+      data: result.rows,
+      meta: { count: result.rowCount, total: countResult.rows[0].total, limit: filters.limit, offset: filters.offset }
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const getCategoriesAdmin = async (req, res, next) => {
+  try {
+    const result = await query(
+      'SELECT id, name, slug, description, icon_url, is_active, created_at FROM categories ORDER BY name ASC'
+    );
     return sendSuccess(res, { data: result.rows, meta: { count: result.rowCount } });
   } catch (error) {
     next(error);
@@ -256,16 +480,14 @@ const getFoundItemsAdmin = async (req, res, next) => {
  */
 const getLostReportsAdmin = async (req, res, next) => {
   try {
-    const { status, search, limit = 100, offset = 0 } = req.query;
-    const params = [];
-    let where = 'WHERE 1=1';
-    if (status) { params.push(status); where += ` AND lr.status = $${params.length}`; }
-    if (search) {
-      params.push(`%${search}%`);
-      where += ` AND (lr.title ILIKE $${params.length} OR COALESCE(lr.description,'') ILIKE $${params.length} OR u.full_name ILIKE $${params.length} OR u.email ILIKE $${params.length})`;
-    }
-    params.push(parseInt(limit, 10));
-    params.push(parseInt(offset, 10));
+    const filters = parseAdminListingFilters(req.query);
+    const { params, where } = addAdminListingFilters(
+      filters,
+      'lr',
+      'date_lost',
+      ['lr.title', "COALESCE(lr.description, '')", 'u.full_name', 'u.email', "COALESCE(u.phone, '')", "COALESCE(lr.location_text, '')"]
+    );
+    const listParams = [...params, filters.limit, filters.offset];
     const sql = `
       SELECT
         lr.id, lr.title, lr.description, lr.date_lost, lr.location_text, lr.latitude, lr.longitude,
@@ -276,36 +498,159 @@ const getLostReportsAdmin = async (req, res, next) => {
       FROM lost_reports lr
       JOIN users u ON u.id = lr.owner_id
       LEFT JOIN categories c ON c.id = lr.category_id
-      ${where}
+      WHERE ${where}
       ORDER BY lr.created_at DESC
-      LIMIT $${params.length - 1} OFFSET $${params.length}
+      LIMIT $${listParams.length - 1} OFFSET $${listParams.length}
     `;
-    const result = await query(sql, params);
-    return sendSuccess(res, { data: result.rows, meta: { count: result.rowCount } });
+    const countSql = `
+      SELECT COUNT(*)::int AS total
+      FROM lost_reports lr
+      JOIN users u ON u.id = lr.owner_id
+      WHERE ${where}
+    `;
+    const [result, countResult] = await Promise.all([query(sql, listParams), query(countSql, params)]);
+    return sendSuccess(res, {
+      data: result.rows,
+      meta: { count: result.rowCount, total: countResult.rows[0].total, limit: filters.limit, offset: filters.offset }
+    });
   } catch (error) {
     next(error);
   }
 };
+
+const getFoundItemAdminDetails = async (req, res, next) => {
+  try {
+    const id = parsePositiveInteger(req.params.id, 'found item id');
+    const result = await query(
+      `SELECT fi.id, fi.title, fi.description, fi.date_found, fi.location_text, fi.latitude, fi.longitude,
+              fi.status, fi.is_location_public, fi.created_at, fi.updated_at,
+              fi.finder_id, u.full_name AS finder_name, u.email AS finder_email, u.phone AS finder_phone,
+              c.name AS category_name,
+              (SELECT COUNT(*)::int FROM claims cl WHERE cl.found_item_id = fi.id) AS claims_count,
+              COALESCE((SELECT json_agg(json_build_object(
+                'id', ip.id, 'photo_url', ip.photo_url, 'caption', ip.caption, 'is_primary', ip.is_primary
+              ) ORDER BY ip.is_primary DESC, ip.id) FROM item_photos ip WHERE ip.found_item_id = fi.id), '[]'::json) AS photos
+       FROM found_items fi
+       JOIN users u ON u.id = fi.finder_id
+       LEFT JOIN categories c ON c.id = fi.category_id
+       WHERE fi.id = $1`,
+      [id]
+    );
+    if (result.rowCount === 0) return next(new AppError('Found item not found', 404));
+    return sendSuccess(res, { data: result.rows[0] });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const getLostReportAdminDetails = async (req, res, next) => {
+  try {
+    const id = parsePositiveInteger(req.params.id, 'lost report id');
+    const result = await query(
+      `SELECT lr.id, lr.title, lr.description, lr.date_lost, lr.location_text, lr.latitude, lr.longitude,
+              lr.status, lr.created_at, lr.updated_at,
+              lr.owner_id, u.full_name AS owner_name, u.email AS owner_email, u.phone AS owner_phone,
+              c.name AS category_name,
+              COALESCE((SELECT json_agg(json_build_object(
+                'id', ip.id, 'photo_url', ip.photo_url, 'caption', ip.caption, 'is_primary', ip.is_primary
+              ) ORDER BY ip.is_primary DESC, ip.id) FROM item_photos ip WHERE ip.lost_report_id = lr.id), '[]'::json) AS photos
+       FROM lost_reports lr
+       JOIN users u ON u.id = lr.owner_id
+       LEFT JOIN categories c ON c.id = lr.category_id
+       WHERE lr.id = $1`,
+      [id]
+    );
+    if (result.rowCount === 0) return next(new AppError('Lost report not found', 404));
+    return sendSuccess(res, { data: result.rows[0] });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const updateAdminListingStatus = (table, entityName) => async (req, res, next) => {
+  try {
+    const id = parsePositiveInteger(req.params.id, `${entityName} id`);
+    const { status } = req.body || {};
+    const allowedStatuses = table === 'found_items'
+      ? ['removed', 'active', 'matched']
+      : ['removed', 'active'];
+    if (!allowedStatuses.includes(status)) {
+      return next(new AppError(`Status must be one of: ${allowedStatuses.join(', ')}`, 400));
+    }
+    const updated = await withTransaction(async (client) => {
+      const current = await client.query(`SELECT status FROM ${table} WHERE id = $1 FOR UPDATE`, [id]);
+      if (current.rowCount === 0) throw new AppError(`${entityName} not found`, 404);
+      const currentStatus = current.rows[0].status;
+      const reactivatableStatuses = table === 'found_items'
+        ? ['removed', 'archived', 'active', 'matched']
+        : ['removed', 'archived', 'active'];
+      if (status === 'active' && !reactivatableStatuses.includes(currentStatus)) {
+        throw new AppError('Only a deactivated listing can be reactivated', 409);
+      }
+      if (status === 'matched' && !['active', 'matched'].includes(currentStatus)) {
+        throw new AppError('Only an active found item can be marked as claimed', 409);
+      }
+      if (status === 'removed' && ['recovered', 'returned'].includes(currentStatus)) {
+        throw new AppError('A recovered or resolved listing cannot be deactivated', 409);
+      }
+      const result = await client.query(
+        `UPDATE ${table} SET status = $1, updated_at = now() WHERE id = $2 RETURNING id, status, updated_at`,
+        [status, id]
+      );
+      return result.rows[0];
+    });
+    return sendSuccess(res, { message: `${entityName} status updated`, data: updated });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const updateFoundItemAdminStatus = updateAdminListingStatus('found_items', 'Found item');
+const updateLostReportAdminStatus = updateAdminListingStatus('lost_reports', 'Lost report');
+
+const deleteAdminListing = (table, entityName) => async (req, res, next) => {
+  try {
+    const id = parsePositiveInteger(req.params.id, `${entityName} id`);
+    const result = await query(`DELETE FROM ${table} WHERE id = $1 RETURNING id`, [id]);
+    if (result.rowCount === 0) return next(new AppError(`${entityName} not found`, 404));
+    return sendSuccess(res, { message: `${entityName} deleted`, data: result.rows[0] });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const deleteFoundItemAdmin = deleteAdminListing('found_items', 'Found item');
+const deleteLostReportAdmin = deleteAdminListing('lost_reports', 'Lost report');
 
 /**
  * List claims with item/finder/claimant details for admin
  */
 const getClaimsAdmin = async (req, res, next) => {
   try {
-    const { status, limit = 100, offset = 0 } = req.query;
+    const { status, limit = 100, offset = 0, found_item_id } = req.query;
     const params = [];
     let where = 'WHERE 1=1';
     if (status) { params.push(status); where += ` AND c.status = $${params.length}`; }
+    if (found_item_id !== undefined && found_item_id !== '') {
+      const foundItemId = parsePositiveInteger(found_item_id, 'found_item_id');
+      params.push(foundItemId);
+      where += ` AND c.found_item_id = $${params.length}`;
+    }
     params.push(parseInt(limit, 10));
     params.push(parseInt(offset, 10));
     const sql = `
       SELECT
         c.id, c.status, c.statement, c.review_note, c.created_at, c.reviewed_at,
+        (SELECT lr.reason FROM location_requests lr
+          WHERE lr.found_item_id = c.found_item_id AND lr.requester_id = c.claimant_id
+          ORDER BY lr.created_at DESC LIMIT 1) AS access_request_reason,
         c.found_item_id, fi.title AS item_title, fi.status AS item_status,
         c.claimant_id, claimant.full_name AS claimant_name, claimant.email AS claimant_email, claimant.phone AS claimant_phone,
         fi.finder_id, finder.full_name AS finder_name, finder.email AS finder_email,
         reviewer.full_name AS reviewed_by_name,
-        (SELECT COUNT(*)::int FROM claim_proofs cp WHERE cp.claim_id = c.id) AS proof_count
+        (SELECT COUNT(*)::int FROM claim_proofs cp WHERE cp.claim_id = c.id) AS proof_count,
+        c.status = 'pending'
+          AND EXISTS (SELECT 1 FROM claim_proofs cp WHERE cp.claim_id = c.id) AS verification_bundle
       FROM claims c
       JOIN found_items fi ON fi.id = c.found_item_id
       JOIN users claimant ON claimant.id = c.claimant_id
@@ -364,6 +709,11 @@ const getMapPoints = async (req, res, next) => {
   } catch (error) {
     next(error);
   }
+};
+
+const getLiveLocations = (req, res) => {
+  const locations = readLiveLocations();
+  return sendSuccess(res, { data: locations, meta: { count: locations.length } });
 };
 
 /**
@@ -426,7 +776,7 @@ const reviewChatPermission = async (req, res, next) => {
  */
 const reviewLocationRequest = async (req, res, next) => {
   try {
-    const requestId = req.params.id;
+    const requestId = parsePositiveInteger(req.params.id, 'location request id');
     const adminId = req.user.id;
     const { status, review_note } = req.body;
 
@@ -434,27 +784,142 @@ const reviewLocationRequest = async (req, res, next) => {
       return next(new AppError('Status must be approved or rejected', 400));
     }
 
-    const result = await query(
-      `UPDATE location_requests
-       SET status = $1, reviewed_by = $2, reviewed_at = now(), review_note = COALESCE($3, review_note), updated_at = now()
-       WHERE id = $4
-       RETURNING *`,
-      [status, adminId, review_note || null, requestId]
-    );
+    const updated = await withTransaction(async (client) => {
+      const current = await client.query(
+        'SELECT id, found_item_id FROM location_requests WHERE id = $1 FOR UPDATE',
+        [requestId]
+      );
+      if (current.rowCount === 0) throw new AppError('Location request not found', 404);
 
-    if (result.rowCount === 0) {
-      return next(new AppError('Location request not found', 404));
-    }
+      const result = await client.query(
+        `UPDATE location_requests
+         SET status = $1, reviewed_by = $2, reviewed_at = now(),
+             review_note = COALESCE($3, review_note), updated_at = now()
+         WHERE id = $4
+         RETURNING *`,
+        [status, adminId, review_note || null, requestId]
+      );
 
-    await query(
-      `INSERT INTO audit_logs (admin_id, action, entity_type, entity_id, details)
-       VALUES ($1, $2, 'location_request', $3, $4)`,
-      [adminId, `location_request_${status}`, requestId, JSON.stringify({ review_note: review_note || null })]
-    );
+      await client.query(
+        'SELECT id FROM found_items WHERE id = $1 FOR UPDATE',
+        [current.rows[0].found_item_id]
+      );
+      await client.query(
+        `UPDATE found_items
+         SET is_location_public = EXISTS (
+           SELECT 1 FROM location_requests
+           WHERE found_item_id = $1 AND status = 'approved'
+         ), updated_at = now()
+         WHERE id = $1`,
+        [current.rows[0].found_item_id]
+      );
+
+      await client.query(
+        `INSERT INTO audit_logs (admin_id, action, entity_type, entity_id, details)
+         VALUES ($1, $2, 'location_request', $3, $4)`,
+        [adminId, `location_request_${status}`, requestId, JSON.stringify({ review_note: review_note || null })]
+      );
+      return result.rows[0];
+    });
 
     return sendSuccess(res, {
       message: `Location request ${status}`,
-      data: result.rows[0]
+      data: updated
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const reviewOwnershipVerification = async (req, res, next) => {
+  try {
+    const claimId = parsePositiveInteger(req.params.claimId, 'claim id');
+    const adminId = req.user.id;
+    const { status, review_note } = req.body;
+    if (!['approved', 'rejected'].includes(status)) {
+      return next(new AppError('Status must be approved or rejected', 400));
+    }
+
+    const result = await withTransaction(async (client) => {
+      const claimResult = await client.query(
+        `SELECT c.id, c.claimant_id, c.found_item_id, c.status, fi.finder_id
+         FROM claims c
+         JOIN found_items fi ON fi.id = c.found_item_id
+         WHERE c.id = $1
+         FOR UPDATE OF c, fi`,
+        [claimId]
+      );
+      if (claimResult.rowCount === 0) throw new AppError('Ownership request not found', 404);
+      const claim = claimResult.rows[0];
+      if (claim.status !== 'pending') {
+        throw new AppError('This ownership request is no longer pending', 409);
+      }
+
+      const proofCount = await client.query(
+        'SELECT COUNT(*)::int AS count FROM claim_proofs WHERE claim_id = $1',
+        [claimId]
+      );
+      if (proofCount.rows[0].count < 1) {
+        throw new AppError('Ownership proof is required before Admin review', 409);
+      }
+
+      const claimStatus = status === 'approved' ? 'verified' : 'rejected';
+      await client.query(
+        `UPDATE claims
+         SET status = $1, reviewed_by = $2, reviewed_at = now(),
+             review_note = COALESCE($3, review_note), updated_at = now()
+         WHERE id = $4`,
+        [claimStatus, adminId, review_note || null, claimId]
+      );
+
+      const chatPermissions = await client.query(
+        `UPDATE chat_permissions
+         SET status = $1, reviewed_by = $2, reviewed_at = now(),
+             review_note = COALESCE($3, review_note), updated_at = now()
+         WHERE found_item_id = $4 AND owner_id = $5 AND status = 'pending'
+         RETURNING id, finder_id, owner_id, found_item_id`,
+        [status, adminId, review_note || null, claim.found_item_id, claim.claimant_id]
+      );
+
+      if (status === 'approved') {
+        for (const permission of chatPermissions.rows) {
+          await client.query(
+            `INSERT INTO conversations (permission_id, finder_id, owner_id, found_item_id)
+             VALUES ($1, $2, $3, $4)
+             ON CONFLICT (permission_id) DO NOTHING`,
+            [permission.id, permission.finder_id, permission.owner_id, permission.found_item_id]
+          );
+        }
+      }
+
+      await client.query(
+        `UPDATE location_requests
+         SET status = $1, reviewed_by = $2, reviewed_at = now(),
+             review_note = COALESCE($3, review_note), updated_at = now()
+         WHERE found_item_id = $4 AND requester_id = $5 AND status = 'pending'`,
+        [status, adminId, review_note || null, claim.found_item_id, claim.claimant_id]
+      );
+      await client.query(
+        `UPDATE found_items
+         SET is_location_public = EXISTS (
+           SELECT 1 FROM location_requests
+           WHERE found_item_id = $1 AND status = 'approved'
+         ), updated_at = now()
+         WHERE id = $1`,
+        [claim.found_item_id]
+      );
+      await client.query(
+        `INSERT INTO audit_logs (admin_id, action, entity_type, entity_id, details)
+         VALUES ($1, $2, 'ownership_verification', $3, $4)`,
+        [adminId, `ownership_verification_${status}`, claimId, JSON.stringify({ review_note: review_note || null })]
+      );
+
+      return { claim_id: claimId, status: claimStatus };
+    });
+
+    return sendSuccess(res, {
+      message: `Ownership, chat, and location requests ${status}`,
+      data: result
     });
   } catch (error) {
     next(error);
@@ -526,12 +991,21 @@ module.exports = {
   getSummary,
   getPendingCases,
   getUsers,
+  getCategoriesAdmin,
   getFoundItemsAdmin,
   getLostReportsAdmin,
+  getFoundItemAdminDetails,
+  getLostReportAdminDetails,
+  updateFoundItemAdminStatus,
+  updateLostReportAdminStatus,
+  deleteFoundItemAdmin,
+  deleteLostReportAdmin,
   getClaimsAdmin,
   getMapPoints,
+  getLiveLocations,
   reviewChatPermission,
   reviewLocationRequest,
+  reviewOwnershipVerification,
   getAuditLogs,
   factoryReset
 };
