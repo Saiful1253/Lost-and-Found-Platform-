@@ -89,7 +89,7 @@ if (!requireAdminAuth()) {
       <td><div class="actions-cell">
         <button type="button" class="btn btn-sm btn-outline" data-action="view" data-id="${report.id}">View Details</button>
         ${action}
-        <button type="button" class="btn btn-sm btn-danger" data-action="delete" data-id="${report.id}">Delete</button>
+        <button type="button" class="btn btn-sm btn-danger" data-action="delete" data-id="${report.id}">Archive</button>
       </div></td>
     </tr>`;
   }
@@ -234,10 +234,10 @@ if (!requireAdminAuth()) {
     if (!report) return;
     if (button.dataset.action === 'view') return viewDetails(report.id);
     if (button.dataset.action === 'delete') {
-      if (!window.confirm(`Permanently delete lost report #${report.id}? This cannot be undone.`)) return;
+      if (!window.confirm(`Archive lost report #${report.id}? It will be hidden from public listings, but its records and overview history will be kept. You can reactivate it later.`)) return;
       try {
         await apiRequest(`/admin/lost-reports/${report.id}`, { method: 'DELETE' });
-        showToast(`Lost report #${report.id} deleted.`);
+        showToast(`Lost report #${report.id} archived. History kept.`);
         if (offset > 0 && rowsData.length === 1) offset = Math.max(0, offset - Number(pageSize.value));
         await loadPageData();
       } catch (error) {

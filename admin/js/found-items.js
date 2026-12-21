@@ -98,7 +98,7 @@ if (!requireAdminAuth()) {
         <button type="button" class="btn btn-sm btn-outline" data-action="claims" data-id="${item.id}">View Claims</button>
         ${claimStatusAction}
         ${action}
-        <button type="button" class="btn btn-sm btn-danger" data-action="delete" data-id="${item.id}">Delete</button>
+        <button type="button" class="btn btn-sm btn-danger" data-action="delete" data-id="${item.id}">Archive</button>
       </div></td>
     </tr>`;
   }
@@ -276,10 +276,10 @@ if (!requireAdminAuth()) {
       return;
     }
     if (button.dataset.action === 'delete') {
-      if (!window.confirm(`Permanently delete found item #${item.id} and its associated claims and proofs? This cannot be undone.`)) return;
+      if (!window.confirm(`Archive found item #${item.id}? It will be hidden from public listings, but its claims, proofs and overview history will be kept. You can reactivate it later.`)) return;
       try {
         await apiRequest(`/admin/found-items/${item.id}`, { method: 'DELETE' });
-        showToast(`Found item #${item.id} deleted.`);
+        showToast(`Found item #${item.id} archived. History kept.`);
         if (offset > 0 && rowsData.length === 1) offset = Math.max(0, offset - Number(pageSize.value));
         await loadPageData();
       } catch (error) {

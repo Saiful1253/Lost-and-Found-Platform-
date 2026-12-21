@@ -53,9 +53,9 @@ function readAdminPageCache(key) {
     const raw = sessionStorage.getItem(key);
     if (!raw) return null;
     const cached = JSON.parse(raw);
-    return cached && typeof cached.savedAt === 'number' && cached.data
-      ? cached
-      : null;
+    if (!cached || typeof cached.savedAt !== 'number' || !cached.data) return null;
+    cached.stale = (Date.now() - cached.savedAt) >= ADMIN_CACHE_REFRESH_AFTER_MS;
+    return cached;
   } catch (error) {
     console.warn('Could not read cached Admin page data:', error.message);
     return null;
@@ -71,10 +71,19 @@ function writeAdminPageCache(key, data) {
 }
 
 function clearAdminPageCache() {
+  // Mark stale (keep for instant stale-while-revalidate) instead of deleting.
   try {
     for (let index = sessionStorage.length - 1; index >= 0; index -= 1) {
       const key = sessionStorage.key(index);
-      if (key && key.startsWith(ADMIN_CACHE_PREFIX)) sessionStorage.removeItem(key);
+      if (key && key.startsWith(ADMIN_CACHE_PREFIX)) {
+        const raw = sessionStorage.getItem(key);
+        if (!raw) continue;
+        try {
+          const cached = JSON.parse(raw);
+          if (cached && typeof cached === 'object') { cached.savedAt = 0; sessionStorage.setItem(key, JSON.stringify(cached)); }
+          else sessionStorage.removeItem(key);
+        } catch (_) { sessionStorage.removeItem(key); }
+      }
     }
   } catch (error) {
     console.warn('Could not clear cached Admin page data:', error.message);
@@ -93,15 +102,17 @@ async function fetchApi(endpoint, options) {
   }
 
   let res;
+  const method = String((options && options.method) || 'GET').toUpperCase();
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 10000);
+  // Keep mutations bounded; don't hard-abort normal GETs so cached UI stays usable.
+  const timer = method === 'GET' ? null : setTimeout(() => controller.abort(), 15000);
   try {
     res = await fetch(`${API_BASE}${endpoint}`, { ...options, headers, signal: controller.signal });
   } catch (e) {
-    if (e.name === 'AbortError') throw new Error('API request timed out. Check backend server.');
+    if (e.name === 'AbortError') throw new Error(method === 'GET' ? 'Loading is taking longer than expected. Showing saved data if available.' : 'API request timed out. Check backend server.');
     throw new Error('Cannot connect to API server. Make sure backend is running on http://localhost:5000');
   } finally {
-    clearTimeout(timer);
+    if (timer) clearTimeout(timer);
   }
 
   const data = await res.json().catch(() => ({}));
@@ -138,7 +149,7 @@ async function apiRequest(endpoint, options = {}) {
   if (cacheKey) {
     const cached = readAdminPageCache(cacheKey);
     if (cached) {
-      if (Date.now() - cached.savedAt >= ADMIN_CACHE_REFRESH_AFTER_MS) {
+      if (cached.stale) {
         refreshAdminPageCache(endpoint, options, cacheKey, cached.data);
       }
       return cached.data;
