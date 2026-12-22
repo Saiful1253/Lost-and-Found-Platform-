@@ -2,14 +2,17 @@ const jwt = require('jsonwebtoken');
 const { query } = require('../../config/db');
 const { AppError } = require('../../middlewares/error.middleware');
 const { sendSuccess } = require('../../utils/response');
+const cache = require('../../utils/cache');
 
 const GROQ_API_URL = 'https://api.groq.com/openai/v1/chat/completions';
 const GROQ_MODEL = 'openai/gpt-oss-120b';
 const JWT_SECRET = process.env.JWT_SECRET || 'secret';
 
 async function getCategoriesSummary() {
-  const res = await query('SELECT name FROM categories WHERE is_active = TRUE ORDER BY name LIMIT 20');
-  return res.rows.map((r) => r.name).filter(Boolean).join(', ');
+  return cache.wrap('ai:categories-summary', 60000, async () => {
+    const res = await query('SELECT name FROM categories WHERE is_active = TRUE ORDER BY name LIMIT 20');
+    return res.rows.map((r) => r.name).filter(Boolean).join(', ');
+  });
 }
 
 async function getOptionalUser(req) {
