@@ -2,6 +2,9 @@
 const { sendSuccess } = require('../../utils/response');
 const { AppError } = require('../../middlewares/error.middleware');
 const { getLiveLocations: readLiveLocations } = require('../../realtime/eventHub');
+const { clearAuthCache, invalidateUser } = require('../../middlewares/auth.middleware');
+const { invalidateCategories } = require('../categories/categories.controller');
+const cache = require('../../utils/cache');
 
 const listingStatuses = new Set(['draft', 'active', 'matched', 'returned', 'recovered', 'archived', 'removed']);
 const dateOnlyPattern = /^\d{4}-\d{2}-\d{2}$/;
@@ -175,7 +178,7 @@ const getSummary = async (req, res, next) => {
           ) found ON found.bucket_start = buckets.bucket_start
         ), '[]'::json) AS analytics_activity
     `;
-    const result = await query(sql);
+    const result = await cache.wrap(`admin:summary:${periodKey}`, 10000, () => query(sql));
     return sendSuccess(res, { data: { ...result.rows[0], analytics_period: periodKey } });
   } catch (error) {
     next(error);
@@ -396,6 +399,63 @@ const getUsers = async (req, res, next) => {
     `;
     const result = await query(sql, params);
     return sendSuccess(res, { data: result.rows, meta: { count: result.rowCount } });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Ban or unban a user account (toggles users.is_active)
+ */
+const updateUserStatus = async (req, res, next) => {
+  try {
+    const userId = parsePositiveInteger(req.params.id, 'user id');
+    const { is_active } = req.body || {};
+    if (typeof is_active !== 'boolean') {
+      throw new AppError('is_active must be a boolean', 400);
+    }
+    if (userId === Number(req.user.id) && !is_active) {
+      throw new AppError('You cannot ban your own admin account', 400);
+    }
+
+    const existingRes = await query(
+      'SELECT id, full_name, email, role, is_active FROM users WHERE id = $1',
+      [userId]
+    );
+    if (existingRes.rowCount === 0) {
+      throw new AppError('User not found', 404);
+    }
+    const existing = existingRes.rows[0];
+    if (existing.role === 'admin' && !is_active) {
+      throw new AppError('Admin accounts cannot be banned', 400);
+    }
+
+    const updatedRes = await query(
+      `UPDATE users
+       SET is_active = $1, updated_at = now()
+       WHERE id = $2
+       RETURNING id, full_name, email, phone, role, is_active, is_verified, last_login_at, created_at`,
+      [is_active, userId]
+    );
+
+    await query(
+      `INSERT INTO audit_logs (admin_id, action, entity_type, entity_id, details)
+       VALUES ($1, $2, 'user', $3, $4)`,
+      [
+        req.user.id,
+        is_active ? 'unban_user' : 'ban_user',
+        userId,
+        JSON.stringify({ email: existing.email, role: existing.role, is_active })
+      ]
+    );
+
+    invalidateUser(userId);
+    cache.clear('admin:');
+
+    return sendSuccess(res, {
+      message: is_active ? 'User unbanned successfully' : 'User banned successfully',
+      data: updatedRes.rows[0]
+    });
   } catch (error) {
     next(error);
   }
@@ -999,6 +1059,9 @@ const factoryReset = async (req, res, next) => {
       // keep platform_settings/chatbot_settings as settings/config
     });
 
+    clearAuthCache();
+    invalidateCategories();
+    cache.clear('admin:');
     return sendSuccess(res, { message: 'Factory reset completed. Platform data was deleted (current admin kept).' });
   } catch (error) {
     next(error);
@@ -1009,6 +1072,7 @@ module.exports = {
   getSummary,
   getPendingCases,
   getUsers,
+  updateUserStatus,
   getCategoriesAdmin,
   getFoundItemsAdmin,
   getLostReportsAdmin,
