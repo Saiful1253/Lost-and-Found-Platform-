@@ -1,6 +1,14 @@
 const { query } = require('../../config/db');
 const { sendSuccess } = require('../../utils/response');
 const { AppError } = require('../../middlewares/error.middleware');
+const cache = require('../../utils/cache');
+
+const CATEGORIES_CACHE_KEY = 'categories:active';
+const CATEGORIES_CACHE_TTL_MS = 60000;
+const invalidateCategories = () => {
+  cache.clear('categories:');
+  cache.del('ai:categories-summary');
+};
 
 function validateCategoryName(name) {
   if (typeof name !== 'string' || name.trim().length < 1 || name.trim().length > 100) {
@@ -58,13 +66,16 @@ function handleCategoryWriteError(error, next) {
  */
 const getAllCategories = async (req, res, next) => {
   try {
-    const result = await query(
-      `SELECT id, parent_id, name, slug, description, icon_url, is_active
-       FROM categories
-       WHERE is_active = TRUE
-       ORDER BY name ASC`
-    );
-    return sendSuccess(res, { data: result.rows });
+    const rows = await cache.wrap(CATEGORIES_CACHE_KEY, CATEGORIES_CACHE_TTL_MS, async () => {
+      const result = await query(
+        `SELECT id, parent_id, name, slug, description, icon_url, is_active
+         FROM categories
+         WHERE is_active = TRUE
+         ORDER BY name ASC`
+      );
+      return result.rows;
+    });
+    return sendSuccess(res, { data: rows });
   } catch (error) {
     next(error);
   }
@@ -91,6 +102,7 @@ const createCategory = async (req, res, next) => {
        RETURNING *`,
       [name.trim(), categorySlug.trim().toLowerCase(), description ? description.trim() : null, parent_id || null, icon_url || null]
     );
+    invalidateCategories();
 
     return sendSuccess(res, {
       statusCode: 201,
@@ -149,6 +161,7 @@ const updateCategory = async (req, res, next) => {
       values
     );
     if (!result.rowCount) throw new AppError('Category not found', 404);
+    invalidateCategories();
     return sendSuccess(res, { message: 'Category updated successfully', data: result.rows[0] });
   } catch (error) {
     handleCategoryWriteError(error, next);
@@ -161,6 +174,7 @@ const deleteCategory = async (req, res, next) => {
     if (!Number.isSafeInteger(id) || id < 1) throw new AppError('Invalid category ID', 400);
     const result = await query('DELETE FROM categories WHERE id = $1 RETURNING id', [id]);
     if (!result.rowCount) throw new AppError('Category not found', 404);
+    invalidateCategories();
     return sendSuccess(res, { message: 'Category deleted successfully', data: { id } });
   } catch (error) {
     next(error);
@@ -171,5 +185,6 @@ module.exports = {
   getAllCategories,
   createCategory,
   updateCategory,
-  deleteCategory
+  deleteCategory,
+  invalidateCategories
 };
