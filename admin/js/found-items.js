@@ -120,12 +120,16 @@ if (!requireAdminAuth()) {
 
   async function loadPageData() {
     const version = ++loadVersion;
-    setApiStatus('Loading...');
-    tbody.innerHTML = '<tr><td colspan="13">Loading found items…</td></tr>';
-    pageInfo.textContent = 'Loading found items…';
+    const params = getFilters();
+    const endpoint = `/admin/found-items?${params.toString()}`;
+    const warm = !!peekAdminPageCache(endpoint);
+    if (!warm && !rowsData.length) {
+      setApiStatus('Loading...');
+      tbody.innerHTML = '<tr><td colspan="13">Loading found items…</td></tr>';
+      pageInfo.textContent = 'Loading found items…';
+    }
     try {
-      const params = getFilters();
-      const response = await apiRequest(`/admin/found-items?${params.toString()}`);
+      const response = await apiRequest(endpoint);
       if (version !== loadVersion) return;
       rowsData = response.data || [];
       total = Number(response.meta && response.meta.total) || 0;
@@ -133,10 +137,11 @@ if (!requireAdminAuth()) {
       setApiStatus('API Connected');
     } catch (error) {
       if (version !== loadVersion) return;
-      rowsData = [];
-      total = 0;
-      tbody.innerHTML = `<tr><td colspan="13">${esc(error.message || 'Could not load found items.')}</td></tr>`;
-      updatePagination();
+      if (!rowsData.length) {
+        rowsData = []; total = 0;
+        tbody.innerHTML = `<tr><td colspan="13">${esc(error.message || 'Could not load found items.')}</td></tr>`;
+        updatePagination();
+      }
       setApiStatus('API Error', true);
       showToast(error.message || 'Could not load found items.', true);
     }
