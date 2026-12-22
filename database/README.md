@@ -27,6 +27,7 @@ Passwords are bcrypt hashes (`pgcrypto`), never plaintext.
 2. `01_schema.sql`
 3. `02_seed.sql`
 4. `03_users1.sql` (optional 21st table - run last)
+5. `04_performance_indexes.sql` (fast-response indexes; safe to re-run anytime)
 
 ```powershell
 $env:PGPASSWORD='postgres'
@@ -35,6 +36,7 @@ $p="C:\Program Files\PostgreSQL\17\bin\psql.exe"
 & $p -h localhost -U postgres -d lostlink_db -f 01_schema.sql
 & $p -h localhost -U postgres -d lostlink_db -f 02_seed.sql
 & $p -h localhost -U postgres -d lostlink_db -f 03_users1.sql
+& $p -h localhost -U postgres -d lostlink_db -f 04_performance_indexes.sql
 ```
 
 ## What is included
