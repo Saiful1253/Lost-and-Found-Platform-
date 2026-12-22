@@ -1,1 +1,4 @@
-.claim-statement { max-width: 280px; }
+/* Admin claims page specific styles */
+.claim-statement {
+  max-width: 280px;
+}
