@@ -2,6 +2,7 @@ const fs = require('fs');
 const { query, withTransaction } = require('../../config/db');
 const { sendSuccess } = require('../../utils/response');
 const { AppError } = require('../../middlewares/error.middleware');
+const cache = require('../../utils/cache');
 
 /**
  * Public catalog sort options. Keys are the only values accepted from the
@@ -93,13 +94,14 @@ const getFoundItems = async (req, res, next) => {
     params.push(safeOffset);
     sql += ` OFFSET $${params.length}`;
 
-    const result = await query(sql, params);
-    const total = result.rowCount ? Number(result.rows[0].total_count) : 0;
-    const rows = result.rows.map(({ total_count, ...row }) => row);
-    return sendSuccess(res, {
-      data: rows,
-      meta: { count: rows.length, total, limit: safeLimit, offset: safeOffset, sort: appliedSort }
+    const cacheKey = 'items:found:' + [appliedSort,safeLimit,safeOffset,category_id||'',String(search||'').toLowerCase(),String(location||'').toLowerCase(),date_from||'',date_to||''].join(':');
+    const payload = await cache.wrap(cacheKey, 15000, async () => {
+      const result = await query(sql, params);
+      const total = result.rowCount ? Number(result.rows[0].total_count) : 0;
+      const rows = result.rows.map(({ total_count, ...row }) => row);
+      return { data: rows, meta: { count: rows.length, total, limit: safeLimit, offset: safeOffset, sort: appliedSort } };
     });
+    return sendSuccess(res, payload);
   } catch (error) {
     next(error);
   }
@@ -190,8 +192,12 @@ const getLostReports = async (req, res, next) => {
     params.push(parseInt(offset, 10));
     sql += ` OFFSET $${params.length}`;
 
-    const result = await query(sql, params);
-    return sendSuccess(res, { data: result.rows, meta: { count: result.rowCount } });
+    const cacheKey = 'items:lost:' + [parseInt(limit,10)||20, parseInt(offset,10)||0, category_id||'', String(search||'').toLowerCase()].join(':');
+    const payload = await cache.wrap(cacheKey, 15000, async () => {
+      const result = await query(sql, params);
+      return { data: result.rows, meta: { count: result.rowCount } };
+    });
+    return sendSuccess(res, payload);
   } catch (error) {
     next(error);
   }
