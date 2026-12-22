@@ -1,7 +1,19 @@
 if (!requireAdminAuth()) { /* redirected to login */ } else {
 let pendingRows = [];
 const viewedVerificationDocs = new Map();
-async function loadPageData(){ setApiStatus('Loading...'); try { const res = await apiRequest('/admin/pending-cases'); pendingRows = res.data||[]; renderPending(); setApiStatus('API Connected'); } catch(e){ setApiStatus('API Error', true); showToast(e.message,true); } }
+async function loadPageData(){
+  const endpoint = '/admin/pending-cases';
+  if (!peekAdminPageCache(endpoint)) setApiStatus('Loading...');
+  try {
+    const res = await apiRequest(endpoint);
+    pendingRows = res.data||[];
+    renderPending();
+    setApiStatus('API Connected');
+  } catch(e){
+    setApiStatus('API Error', true);
+    if (!pendingRows.length) showToast(e.message,true);
+  }
+}
 onAdminDataChanged(loadPageData);
 async function handleCaseAction(caseType, id, decision, verificationBundle) {
   try {
