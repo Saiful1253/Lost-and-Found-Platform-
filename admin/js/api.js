@@ -2,7 +2,7 @@ const API_BASE = 'http://localhost:5000/api/v1';
 let adminLiveStarted = false;
 let adminLiveController = null;
 const ADMIN_CACHE_PREFIX = 'lostlink_admin_page_cache_v2:';
-const ADMIN_CACHE_REFRESH_AFTER_MS = 5000;
+const ADMIN_CACHE_REFRESH_AFTER_MS = 24 * 60 * 60 * 1000; // refresh only on real data change / manual refresh
 const adminCacheRefreshes = new Map();
 
 function getAdminToken() {
@@ -50,11 +50,14 @@ function adminPageCacheKey(endpoint) {
 
 function readAdminPageCache(key) {
   try {
-    const raw = sessionStorage.getItem(key);
+    const raw = localStorage.getItem(key);
     if (!raw) return null;
     const cached = JSON.parse(raw);
     if (!cached || typeof cached.savedAt !== 'number' || !cached.data) return null;
-    cached.stale = (Date.now() - cached.savedAt) >= ADMIN_CACHE_REFRESH_AFTER_MS;
+    const age = Date.now() - cached.savedAt;
+    cached.stale = age >= ADMIN_CACHE_REFRESH_AFTER_MS;
+    // Very old entries are unusable; drop them.
+    if (age > 24 * 60 * 60 * 1000) { localStorage.removeItem(key); return null; }
     return cached;
   } catch (error) {
     console.warn('Could not read cached Admin page data:', error.message);
@@ -64,26 +67,35 @@ function readAdminPageCache(key) {
 
 function writeAdminPageCache(key, data) {
   try {
-    sessionStorage.setItem(key, JSON.stringify({ savedAt: Date.now(), data }));
+    localStorage.setItem(key, JSON.stringify({ savedAt: Date.now(), data }));
   } catch (error) {
     console.warn('Could not cache Admin page data:', error.message);
   }
 }
 
-function clearAdminPageCache() {
-  // Mark stale (keep for instant stale-while-revalidate) instead of deleting.
+function markAdminPageCacheStale() {
   try {
-    for (let index = sessionStorage.length - 1; index >= 0; index -= 1) {
-      const key = sessionStorage.key(index);
+    for (let index = localStorage.length - 1; index >= 0; index -= 1) {
+      const key = localStorage.key(index);
       if (key && key.startsWith(ADMIN_CACHE_PREFIX)) {
-        const raw = sessionStorage.getItem(key);
+        const raw = localStorage.getItem(key);
         if (!raw) continue;
         try {
           const cached = JSON.parse(raw);
-          if (cached && typeof cached === 'object') { cached.savedAt = 0; sessionStorage.setItem(key, JSON.stringify(cached)); }
-          else sessionStorage.removeItem(key);
-        } catch (_) { sessionStorage.removeItem(key); }
+          if (cached && typeof cached === 'object') { cached.savedAt = 0; localStorage.setItem(key, JSON.stringify(cached)); }
+        } catch (_) { localStorage.removeItem(key); }
       }
+    }
+  } catch (error) {
+    console.warn('Could not mark cached Admin page data stale:', error.message);
+  }
+}
+
+function clearAdminPageCache() {
+  try {
+    for (let index = localStorage.length - 1; index >= 0; index -= 1) {
+      const key = localStorage.key(index);
+      if (key && key.startsWith(ADMIN_CACHE_PREFIX)) localStorage.removeItem(key);
     }
   } catch (error) {
     console.warn('Could not clear cached Admin page data:', error.message);
@@ -104,8 +116,8 @@ async function fetchApi(endpoint, options) {
   let res;
   const method = String((options && options.method) || 'GET').toUpperCase();
   const controller = new AbortController();
-  // Keep mutations bounded; don't hard-abort normal GETs so cached UI stays usable.
-  const timer = method === 'GET' ? null : setTimeout(() => controller.abort(), 15000);
+  // Bound requests so admin UI never hangs; cached data stays visible on timeout.
+  const timer = setTimeout(() => controller.abort(), method === 'GET' ? 5000 : 15000);
   try {
     res = await fetch(`${API_BASE}${endpoint}`, { ...options, headers, signal: controller.signal });
   } catch (e) {
@@ -131,40 +143,59 @@ function refreshAdminPageCache(endpoint, options, key, cachedData) {
     .then((data) => {
       const changed = JSON.stringify(data) !== JSON.stringify(cachedData);
       if (changed) {
-        emitAdminLiveEvent('ll:data-changed');
+        writeAdminPageCache(key, data);
+        emitAdminLiveEvent('ll:data-changed', { keepCacheFresh: true });
+      } else {
+        // Data same: just mark fresh so we don't keep retrying.
+        writeAdminPageCache(key, data);
       }
-      writeAdminPageCache(key, data);
     })
     .catch((error) => {
-      console.error(`Could not refresh cached Admin data for ${endpoint}:`, error);
-      emitAdminLiveEvent('ll:admin-cache-error', { message: error.message });
+      console.warn(`Could not refresh cached Admin data for ${endpoint}:`, error.message);
+      emitAdminLiveEvent('ll:admin-cache-error', { message: error.message, endpoint });
     })
     .finally(() => adminCacheRefreshes.delete(key));
   adminCacheRefreshes.set(key, refresh);
 }
-
 async function apiRequest(endpoint, options = {}) {
   const method = String(options.method || 'GET').toUpperCase();
   const cacheKey = method === 'GET' ? adminPageCacheKey(endpoint) : null;
-  if (cacheKey) {
-    const cached = readAdminPageCache(cacheKey);
-    if (cached) {
-      if (cached.stale) {
-        refreshAdminPageCache(endpoint, options, cacheKey, cached.data);
-      }
-      return cached.data;
-    }
+  const cached = cacheKey ? readAdminPageCache(cacheKey) : null;
+  if (cached) {
+    if (cached.stale) refreshAdminPageCache(endpoint, options, cacheKey, cached.data);
+    return cached.data;
   }
 
-  const data = await fetchApi(endpoint, options);
-  if (cacheKey) writeAdminPageCache(cacheKey, data);
-  else if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) clearAdminPageCache();
-  return data;
+  try {
+    const data = await fetchApi(endpoint, options);
+    if (cacheKey) writeAdminPageCache(cacheKey, data);
+    else if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) clearAdminPageCache();
+    return data;
+  } catch (error) {
+    // On timeout/network error, serve stale cache if any (keeps UI responsive).
+    if (cacheKey) {
+      const stale = readAdminPageCache(cacheKey);
+      if (stale) {
+        console.warn('Using stale admin cache after request failure:', error.message);
+        refreshAdminPageCache(endpoint, options, cacheKey, stale.data);
+        return stale.data;
+      }
+    }
+    throw error;
+  }
 }
 
 function emitAdminLiveEvent(name, detail) {
-  if (name === 'll:data-changed') clearAdminPageCache();
+  // Real data change: mark stale so next load refetches once. No periodic refresh.
+  if (name === 'll:data-changed' && !(detail && detail.keepCacheFresh)) markAdminPageCacheStale();
   window.dispatchEvent(new CustomEvent(name, { detail: detail || {} }));
+}
+
+function peekAdminPageCache(endpoint) {
+  const key = adminPageCacheKey(endpoint);
+  if (!key) return null;
+  const cached = readAdminPageCache(key);
+  return cached ? cached.data : null;
 }
 
 function waitForAdminLiveRetry(milliseconds) {
@@ -265,4 +296,5 @@ function onAdminLiveLocationsChanged(callback) {
 }
 
 startAdminLiveUpdates();
+
 
