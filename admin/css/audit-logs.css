@@ -1,4 +1,32 @@
-.audit-details { 
-    max-width: 360px; 
-    white-space: pre-wrap; 
-    word-break: break-word; }
+.audit-details {
+  min-width: 220px;
+  max-width: 360px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.audit-detail-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  line-height: 1.45;
+  margin-bottom: 0.15rem;
+}
+.audit-detail-row:last-child {
+  margin-bottom: 0;
+}
+.audit-detail-key {
+  font-weight: 600;
+  color: var(--muted);
+}
+.audit-detail-val {
+  color: var(--text);
+  font-weight: 500;
+}
+.audit-val-ok {
+  color: #166534;
+  font-weight: 600;
+}
+.audit-val-warn {
+  color: #b45309;
+  font-weight: 600;
+}
