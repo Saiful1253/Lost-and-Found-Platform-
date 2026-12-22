@@ -83,7 +83,7 @@ const login = async (req, res, next) => {
     const user = result.rows[0];
 
     if (!user.is_active) {
-      return next(new AppError('Your account has been deactivated. Please contact support.', 403));
+      return next(new AppError('Your account has been banned. Please contact support or sign up with a different email.', 403));
     }
 
     const isMatch = await bcrypt.compare(password, user.password_hash);
