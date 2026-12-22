@@ -1,4 +1,4 @@
-﻿const express = require('express');
+const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
@@ -7,6 +7,8 @@ const path = require('path');
 const apiRoutes = require('./routes');
 const { notFoundHandler, errorHandler } = require('./middlewares/error.middleware');
 const { publishDataChanged } = require('./realtime/eventHub');
+const compression = require('./middlewares/compress.middleware');
+const cache = require('./utils/cache');
 
 const app = express();
 
@@ -36,6 +38,9 @@ if (process.env.NODE_ENV === 'development') {
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
+// Gzip JSON/text responses (skipped for SSE and small payloads)
+app.use(compression);
+
 app.use((req, res, next) => {
   res.once('finish', () => {
     if (
@@ -45,14 +50,20 @@ app.use((req, res, next) => {
       res.statusCode >= 200 &&
       res.statusCode < 300
     ) {
+      cache.clear('admin:');
+      cache.clear('items:');
       publishDataChanged();
     }
   });
   next();
 });
 
-// Static directory for uploaded files (photos, proofs)
-app.use('/uploads', express.static(path.resolve(__dirname, '../uploads')));
+// Static directory for uploaded files (photos, proofs). Filenames are unique,
+// so a long cache lifetime is safe and avoids repeat downloads.
+app.use('/uploads', express.static(path.resolve(__dirname, '../uploads'), {
+  maxAge: '7d',
+  immutable: true
+}));
 
 // Root route
 app.get('/', (req, res) => {
