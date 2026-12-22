@@ -7,6 +7,7 @@ const {
   setLiveLocation,
   removeLiveLocation
 } = require('../../realtime/eventHub');
+const { invalidateUser } = require('../../middlewares/auth.middleware');
 
 /**
  * Get logged-in user's profile
@@ -53,6 +54,7 @@ const updateProfile = async (req, res, next) => {
       ]
     );
 
+    if (full_name) invalidateUser(userId);
     return sendSuccess(res, { message: 'Profile updated successfully', data: result.rows[0] });
   } catch (error) { next(error); }
 };
