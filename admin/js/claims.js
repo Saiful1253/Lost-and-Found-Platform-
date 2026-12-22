@@ -3,11 +3,12 @@ let claimRows = [];
 const viewedVerificationDocs = new Map();
 const foundItemId = new URLSearchParams(location.search).get('found_item_id');
 async function loadPageData(){
-  setApiStatus('Loading...');
+  const params = new URLSearchParams({ limit: '300' });
+  if (foundItemId && /^[1-9]\d*$/.test(foundItemId)) params.set('found_item_id', foundItemId);
+  const endpoint = '/admin/claims?' + params.toString();
+  if (!peekAdminPageCache(endpoint)) setApiStatus('Loading...');
   try {
-    const params = new URLSearchParams({ limit: '300' });
-    if (foundItemId && /^[1-9]\d*$/.test(foundItemId)) params.set('found_item_id', foundItemId);
-    const res = await apiRequest('/admin/claims?' + params.toString());
+    const res = await apiRequest(endpoint);
     claimRows = res.data || [];
     renderClaims();
     setApiStatus('API Connected');
@@ -16,8 +17,9 @@ async function loadPageData(){
     if (!claimRows.length) {
       document.getElementById('claimsTableBody').innerHTML =
         '<tr><td colspan="9" class="muted">Claims could not be loaded. Use Refresh to try again.</td></tr>';
+    } else {
+      showToast(e.message,true);
     }
-    showToast(e.message,true);
   }
 }
 onAdminDataChanged(loadPageData);
