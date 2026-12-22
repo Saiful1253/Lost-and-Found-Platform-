@@ -1,1 +1,5 @@
-.users-hint { font-size: 0.85rem; color: var(--muted); }
+/* Admin users page specific styles */
+.users-hint {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
