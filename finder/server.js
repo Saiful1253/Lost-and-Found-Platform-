@@ -4,6 +4,7 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const zlib = require('zlib');
 
 const root = __dirname;
 const port = 5501;
@@ -40,10 +41,27 @@ http
         res.end('404 Not Found: ' + urlPath);
         return;
       }
-      res.writeHead(200, {
-        'Content-Type': types[path.extname(filePath)] || 'application/octet-stream',
-        'Cache-Control': 'no-store',
-      });
+      const ext = path.extname(filePath);
+      const type = types[ext] || 'application/octet-stream';
+      const isHtml = ext === '.html' || urlPath === '/';
+      const isAsset = ext === '.js' || ext === '.css';
+      const headers = {
+        'Content-Type': type,
+        'Cache-Control': (isHtml || isAsset) ? 'no-cache' : 'public, max-age=86400',
+        'Vary': 'Accept-Encoding'
+      };
+      const accept = String(req.headers['accept-encoding'] || '');
+      const compressible = /^(text\/|application\/(javascript|json|svg\+xml))/.test(type);
+      if (compressible && accept.includes('gzip') && data.length > 1024) {
+        zlib.gzip(data, (gzErr, gz) => {
+          if (gzErr || !gz) { res.writeHead(200, headers); res.end(data); return; }
+          headers['Content-Encoding'] = 'gzip';
+          res.writeHead(200, headers);
+          res.end(gz);
+        });
+        return;
+      }
+      res.writeHead(200, headers);
       res.end(data);
     });
   })
