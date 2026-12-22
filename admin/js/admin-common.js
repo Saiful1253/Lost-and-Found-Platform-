@@ -62,6 +62,9 @@ function requireAdminAuth() {
   return user;
 }
 
+let _adminPrefetched = true; // disabled: avoid background polling/loading on navigation
+function scheduleAdminPrefetch() { /* no-op: load on demand/cache */ }
+
 let _profileSynced = false;
 function syncAdminProfile() {
   if (_profileSynced || typeof apiRequest !== 'function') return;
@@ -226,13 +229,12 @@ function setApiStatus(text, isError) {
 
 let lastAdminCacheErrorToastAt = 0;
 window.addEventListener('ll:admin-cache-error', (event) => {
-  setApiStatus('Showing cached data · refresh failed', true);
+  // Keep cached UI visible without scary toast; status pill is enough.
+  setApiStatus('Showing saved data (syncing...)', true);
   const now = Date.now();
-  if (now - lastAdminCacheErrorToastAt < 5000) return;
+  if (now - lastAdminCacheErrorToastAt < 30000) return;
   lastAdminCacheErrorToastAt = now;
-  showToast(event.detail && event.detail.message
-    ? `Cached data is shown, but the latest refresh failed: ${event.detail.message}`
-    : 'Cached data is shown, but the latest refresh failed.', true);
+  console.warn('Admin background refresh failed:', event.detail && event.detail.message);
 });
 window.openClaimProofs = openClaimProofs;
 
