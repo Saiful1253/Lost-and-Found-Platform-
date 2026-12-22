@@ -1,6 +1,25 @@
 const jwt = require('jsonwebtoken');
 const { AppError } = require('./error.middleware');
 const { query } = require('../config/db');
+const cache = require('../utils/cache');
+
+const AUTH_CACHE_TTL_MS = 30000;
+const authCacheKey = (id) => `auth:user:${id}`;
+
+async function loadUser(id) {
+  return cache.wrap(authCacheKey(id), AUTH_CACHE_TTL_MS, async () => {
+    const result = await query(
+      'SELECT id, full_name, email, role, is_active FROM users WHERE id = $1',
+      [id]
+    );
+    return result.rows[0] || null;
+  });
+}
+
+// Call after any change that affects login/role/is_active so cached auth rows
+// do not outlive the change.
+const invalidateUser = (id) => cache.del(authCacheKey(id));
+const clearAuthCache = () => cache.clear('auth:user:');
 
 /**
  * Middleware to authenticate requests via JWT
@@ -19,20 +38,16 @@ const authenticate = async (req, res, next) => {
 
     const decoded = jwt.verify(token, process.env.JWT_SECRET || 'secret');
 
-    // Verify user still exists in database
-    const userRes = await query(
-      'SELECT id, full_name, email, role, is_active FROM users WHERE id = $1',
-      [decoded.id]
-    );
+    // Verify user still exists in database (short-lived cache avoids a DB
+    // round-trip on every authenticated request).
+    const user = await loadUser(decoded.id);
 
-    if (userRes.rowCount === 0) {
+    if (!user) {
       return next(new AppError('User belonging to this token no longer exists.', 401));
     }
 
-    const user = userRes.rows[0];
-
     if (!user.is_active) {
-      return next(new AppError('Your account has been deactivated. Contact support.', 403));
+      return next(new AppError('Your account has been banned or deactivated. Contact support.', 403));
     }
 
     req.user = user;
@@ -63,5 +78,7 @@ const authorize = (...roles) => {
 
 module.exports = {
   authenticate,
-  authorize
+  authorize,
+  invalidateUser,
+  clearAuthCache
 };
