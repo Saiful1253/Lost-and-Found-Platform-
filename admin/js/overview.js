@@ -1,74 +1,89 @@
 if (!requireAdminAuth()) { /* redirected to login */ } else {
 let loading = false;
 let refreshQueued = false;
-let realtimeConnected = false;
 let lastLoadHadErrors = false;
-async function loadPageData() {
-  if (loading) { refreshQueued = true; return; }
-  loading = true;
-  setApiStatus('Loading...');
-  try {
-    const period = document.getElementById('analyticsPeriod').value || 'week';
-    const [sRes, aRes] = await Promise.allSettled([
-      apiRequest(`/admin/summary?period=${encodeURIComponent(period)}`),
-      apiRequest('/admin/audit-logs?limit=6')
-    ]);
-    const errs = [];
-    if (sRes.status === 'fulfilled') {
-      const summary = sRes.value.data;
-      const requiredCounts = [
-        'pending_claims', 'pending_location_requests', 'pending_chat_permissions',
-        'pending_listing_reports', 'pending_message_reports', 'open_disputes',
-        'total_claims', 'total_location_requests', 'total_chat_permissions',
-        'total_listing_reports', 'total_message_reports', 'total_disputes'
-      ];
-      if (!summary || requiredCounts.some((key) => summary[key] == null)) {
-        renderSummaryUnavailable();
-        errs.push('Moderation counts are missing from the API response. Restart the backend to load the latest API.');
-      } else {
-        renderSummary(summary);
-      }
-      if (Array.isArray(summary && summary.analytics_activity)) {
-        renderPeriodAnalytics(summary.analytics_activity, period);
-      } else {
-        renderPeriodAnalytics(null, period);
-        errs.push('Time-range analytics are missing from the API response. Restart the backend to load the latest API.');
-      }
-    } else {
+
+function getPeriod() { return document.getElementById('analyticsPeriod').value || 'week'; }
+function endpoints(period) {
+  return {
+    summary: `/admin/summary?period=${encodeURIComponent(period)}`,
+    audit: '/admin/audit-logs?limit=200'
+  };
+}
+function isStale(ep) {
+  const key = adminPageCacheKey(ep);
+  if (!key) return true;
+  const c = readAdminPageCache(key);
+  return !c || !!c.stale;
+}
+
+function renderFromPayloads(summaryPayload, auditPayload, period) {
+  const errs = [];
+  if (summaryPayload && summaryPayload.data) {
+    const summary = summaryPayload.data;
+    const requiredCounts = [
+      'pending_claims', 'pending_location_requests', 'pending_chat_permissions',
+      'pending_listing_reports', 'pending_message_reports', 'open_disputes',
+      'total_claims', 'total_location_requests', 'total_chat_permissions',
+      'total_listing_reports', 'total_message_reports', 'total_disputes'
+    ];
+    if (requiredCounts.some((key) => summary[key] == null)) {
       renderSummaryUnavailable();
-      renderPeriodAnalytics(null, period);
-      errs.push('summary: ' + sRes.reason.message);
-    }
-    const logs = aRes.status === 'fulfilled' ? (aRes.value.data || []) : (errs.push('audit: ' + aRes.reason.message), []);
-    renderAuditPreview(logs);
-    lastLoadHadErrors = errs.length > 0;
-    if (errs.length) {
-      setApiStatus('Partial API Error', true);
-      showToast(errs[0], true);
-      console.warn(errs);
+      errs.push('Moderation counts are missing from the API response. Restart the backend to load the latest API.');
     } else {
-      setApiStatus(realtimeConnected ? 'API Connected · Live' : 'API Connected · Polling');
+      renderSummary(summary);
+    }
+    if (Array.isArray(summary.analytics_activity)) renderPeriodAnalytics(summary.analytics_activity, period);
+    else { renderPeriodAnalytics(null, period); errs.push('Time-range analytics are missing from the API response. Restart the backend to load the latest API.'); }
+  } else {
+    renderSummaryUnavailable(); renderPeriodAnalytics(null, period);
+  }
+  renderAuditPreview(((auditPayload && auditPayload.data) || []).slice(0,6));
+  lastLoadHadErrors = errs.length > 0;
+  if (errs.length) { setApiStatus('Partial API Error', true); console.warn(errs); }
+  else setApiStatus('API Connected');
+}
+
+async function loadPageData(opts = {}) {
+  const force = !!opts.force;
+  if (loading) { refreshQueued = true; return; }
+  const period = getPeriod();
+  const ep = endpoints(period);
+  const warmS = peekAdminPageCache(ep.summary);
+  const warmA = peekAdminPageCache(ep.audit);
+
+  // Instant render from cache (no loading UI).
+  if (warmS && warmA) {
+    renderFromPayloads(warmS, warmA, period);
+    // Only fetch when data was actually changed (stale) or explicitly forced.
+    if (!force && !isStale(ep.summary) && !isStale(ep.audit)) return;
+  } else {
+    setApiStatus('Loading...');
+  }
+
+  loading = true;
+  try {
+    const [sRes, aRes] = await Promise.allSettled([apiRequest(ep.summary), apiRequest(ep.audit)]);
+    if (sRes.status === 'fulfilled' && aRes.status === 'fulfilled') {
+      renderFromPayloads(sRes.value, aRes.value, period);
+    } else {
+      // keep cached UI; show soft status only if nothing rendered
+      if (!(warmS && warmA)) {
+        if (sRes.status !== 'fulfilled') { renderSummaryUnavailable(); renderPeriodAnalytics(null, period); }
+        if (aRes.status === 'fulfilled') renderAuditPreview(aRes.value.data || []);
+        setApiStatus('Partial API Error', true);
+      } else {
+        setApiStatus('API Connected');
+      }
     }
   } finally {
     loading = false;
-    if (refreshQueued) {
-      refreshQueued = false;
-      loadPageData();
-    }
+    if (refreshQueued) { refreshQueued = false; loadPageData({ force: true }); }
   }
 }
-document.getElementById('analyticsPeriod').addEventListener('change', loadPageData);
-onAdminDataChanged(loadPageData);
-window.addEventListener('ll:realtime-status', (event) => {
-  realtimeConnected = !!(event.detail && event.detail.connected);
-  if (realtimeConnected && !lastLoadHadErrors) setApiStatus('API Connected · Live');
-  if (!realtimeConnected && event.detail && event.detail.error) {
-    setApiStatus('Live reconnecting · polling', true);
-  }
-});
-window.setInterval(() => {
-  if (!realtimeConnected && document.visibilityState === 'visible') loadPageData();
-}, 15000);
+
+document.getElementById('analyticsPeriod').addEventListener('change', () => loadPageData({ force: true }));
+onAdminDataChanged(() => loadPageData({ force: true }));
 function renderSummary(s) {
   const openDisputes = Number(s.open_disputes) || 0;
   const pendingTotal = (s.pending_claims||0)+(s.pending_location_requests||0)+(s.pending_chat_permissions||0)+(s.pending_listing_reports||0)+(s.pending_message_reports||0)+openDisputes;
