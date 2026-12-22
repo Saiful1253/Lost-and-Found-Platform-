@@ -1,1 +1,4 @@
-.item-desc { max-width: 320px; }
+/* Admin found-items page specific styles */
+.item-desc {
+  max-width: 320px;
+}
