@@ -1,1 +1,496 @@
-.ll-bot-root{position:fixed;right:22px;bottom:calc(22px+env(safe-area-inset-bottom,0px));z-index:95}.ll-bot-fab-wrap{position:relative;perspective:700px}.ll-bot-fab{position:relative;width:64px;height:64px;border-radius:20px;border:1px solid rgba(255,255,255,0.38);background:radial-gradient(circle at 28% 22%,#60a5fa 0%,#2563eb 52%,#1e3a8a 100%);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;transform-style:preserve-3d;transform:rotateX(10deg) rotateY(-10deg) translateZ(0);box-shadow:0 14px 28px rgba(30,58,138,0.36),0 6px 0 #1d4ed8,inset 0 2px 5px rgba(255,255,255,0.55);transition:transform 0.28s cubic-bezier(0.22,1,0.36,1),box-shadow 0.28s ease;animation:llBotFloat 3.4s ease-in-out infinite}.ll-bot-fab:hover{animation-play-state:paused;transform:rotateX(0deg) rotateY(0deg) translateY(-4px) scale(1.05);box-shadow:0 20px 36px rgba(37,99,235,0.45),0 8px 0 #1e40af,inset 0 2px 8px rgba(255,255,255,0.65)}.ll-bot-fab:active{transform:translateY(2px) scale(0.98);box-shadow:0 8px 16px rgba(30,58,138,0.35),0 2px 0 #1e40af}.ll-bot-fab-ring{position:absolute;inset:-6px;border-radius:24px;border:2px solid rgba(59,130,246,0.35);pointer-events:none;animation:llBotPulse 2.6s ease-out infinite}.ll-bot-fab-badge{position:absolute;top:-7px;right:-7px;background:linear-gradient(135deg,#22c55e,#15803d);color:#fff;font-size:0.65rem;font-weight:700;letter-spacing:0.04em;padding:2px 6px;border-radius:999px;border:2px solid #fff;box-shadow:0 3px 8px rgba(15,23,42,0.25);transform:translateZ(16px)}.ll-bot-tooltip{position:absolute;right:76px;bottom:16px;background:#0f172a;color:#fff;font-size:0.78rem;font-weight:600;white-space:nowrap;padding:0.42rem 0.72rem;border-radius:9px;box-shadow:0 8px 20px rgba(15,23,42,0.22);opacity:0;transform:translateX(8px);pointer-events:none;transition:opacity 0.2s ease,transform 0.2s ease}.ll-bot-fab-wrap:hover+.ll-bot-tooltip,.ll-bot-fab:focus-visible+.ll-bot-tooltip{opacity:1;transform:translateX(0)}.ll-bot-panel{position:fixed;right:22px;bottom:calc(98px+env(safe-area-inset-bottom,0px));width:375px;max-width:calc(100vw - 24px);height:520px;max-height:calc(100vh - 130px);background:rgba(255,255,255,0.97);backdrop-filter:blur(14px);border:1px solid rgba(191,219,254,0.9);border-radius:20px;display:flex;flex-direction:column;overflow:hidden;transform-origin:bottom right;transform:rotateX(12deg) rotateY(-6deg) translateY(18px) scale(0.9);opacity:0;pointer-events:none;box-shadow:0 30px 60px rgba(15,23,42,0.28),0 10px 0 rgba(37,99,235,0.16),0 0 0 1px rgba(255,255,255,0.6) inset,inset 0 1px 0 rgba(255,255,255,0.9);transition:transform 0.3s cubic-bezier(0.22,1,0.36,1),opacity 0.22s ease}.ll-bot-panel.is-open{opacity:1;pointer-events:auto;transform:rotateX(0deg) rotateY(0deg) translateY(0) scale(1)}.ll-bot-head{position:relative;display:flex;align-items:center;justify-content:space-between;gap:0.65rem;padding:0.85rem 1rem;background:linear-gradient(135deg,#0f172a 0%,#1e3a8a 55%,#2563eb 100%);color:#fff;box-shadow:0 4px 14px rgba(15,23,42,0.25);overflow:hidden}.ll-bot-head::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,0.18),transparent 55%);pointer-events:none}.ll-bot-head-left{display:flex;align-items:center;gap:0.65rem;min-width:0;position:relative;z-index:1}.ll-bot-orb{width:38px;height:38px;border-radius:12px;background:radial-gradient(circle at 30% 25%,#93c5fd,#2563eb 70%,#1e3a8a);display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:0 4px 10px rgba(0,0,0,0.28),inset 0 1px 3px rgba(255,255,255,0.6);transform:translateZ(8px)}.ll-bot-title{font-size:0.96rem;font-weight:700;line-height:1.2}.ll-bot-sub{font-size:0.72rem;color:#bfdbfe;display:flex;align-items:center;gap:0.35rem}.ll-bot-dot{width:7px;height:7px;border-radius:50%;background:#4ade80;box-shadow:0 0 8px #4ade80}.ll-bot-head-actions{display:flex;align-items:center;gap:0.35rem;position:relative;z-index:1}.ll-bot-icon-btn{width:30px;height:30px;border-radius:8px;border:1px solid rgba(255,255,255,0.2);background:rgba(255,255,255,0.1);color:#fff;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;font-size:0.9rem;transition:background 0.15s ease,transform 0.15s ease}.ll-bot-icon-btn:hover{background:rgba(255,255,255,0.22);transform:translateY(-1px)}.ll-bot-messages{flex:1;overflow-y:auto;padding:0.9rem;display:flex;flex-direction:column;gap:0.7rem;background:radial-gradient(circle at top right,rgba(219,234,254,0.55),transparent 55%),#f8fafc}.ll-bot-messages::-webkit-scrollbar{width:6px}.ll-bot-messages::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:999px}.ll-bot-msg{max-width:86%;padding:0.65rem 0.85rem;border-radius:14px;font-size:0.86rem;line-height:1.48;word-break:break-word;animation:llBotIn 0.2s ease both}.ll-bot-msg.user{align-self:flex-end;background:linear-gradient(135deg,#3b82f6,#1d4ed8);color:#fff;border-bottom-right-radius:4px;box-shadow:0 6px 14px rgba(37,99,235,0.26),inset 0 1px 0 rgba(255,255,255,0.28)}.ll-bot-msg.assistant{align-self:flex-start;background:#fff;color:#0f172a;border:1px solid #e2e8f0;border-bottom-left-radius:4px;box-shadow:0 4px 12px rgba(15,23,42,0.08),0 2px 0 rgba(226,232,240,0.9)}.ll-bot-msg.assistant ul{margin:0.35rem 0 0.2rem 1.15rem}.ll-bot-error{color:#dc2626;font-weight:600}.ll-bot-chips{display:flex;flex-wrap:wrap;gap:0.4rem;margin-top:0.2rem}.ll-bot-chip{border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;font:inherit;font-size:0.76rem;font-weight:600;padding:0.34rem 0.65rem;border-radius:999px;cursor:pointer;box-shadow:0 2px 0 #dbeafe;transition:transform 0.15s ease,background 0.15s ease,box-shadow 0.15s ease}.ll-bot-chip:hover{background:#dbeafe;transform:translateY(-1px);box-shadow:0 4px 8px rgba(37,99,235,0.16)}.ll-bot-typing{display:inline-flex;align-items:center;gap:4px;padding:0.2rem 0.1rem}.ll-bot-typing span{width:7px;height:7px;border-radius:50%;background:#3b82f6;animation:llBotBounce 1.1s infinite ease-in-out}.ll-bot-typing span:nth-child(2){animation-delay:0.16s}.ll-bot-typing span:nth-child(3){animation-delay:0.32s}.ll-bot-form{display:flex;align-items:flex-end;gap:0.5rem;padding:0.72rem 0.85rem;background:#fff;border-top:1px solid var(--border,#e2e8f0);box-shadow:0 -6px 16px rgba(15,23,42,0.05)}.ll-bot-input{flex:1;min-height:38px;max-height:96px;resize:none;border:1px solid var(--border,#e2e8f0);border-radius:11px;padding:0.52rem 0.75rem;font:inherit;font-size:0.86rem;line-height:1.35;background:#f8fafc}.ll-bot-input:focus{outline:none;border-color:#2563eb;background:#fff;box-shadow:0 0 0 3px rgba(37,99,235,0.12)}.ll-bot-send{height:38px;padding:0 0.95rem;border:none;border-radius:11px;background:linear-gradient(135deg,#3b82f6,#1d4ed8);color:#fff;font:inherit;font-size:0.84rem;font-weight:700;cursor:pointer;box-shadow:0 4px 12px rgba(37,99,235,0.3),0 2px 0 #1e40af;transition:transform 0.15s ease,opacity 0.15s ease}.ll-bot-send:hover:not(:disabled){transform:translateY(-1px)}.ll-bot-send:active:not(:disabled){transform:translateY(1px);box-shadow:0 1px 0 #1e40af}.ll-bot-send:disabled{opacity:0.55;cursor:not-allowed}@keyframes llBotFloat{0%,100%{transform:rotateX(10deg) rotateY(-10deg) translateY(0)}50%{transform:rotateX(6deg) rotateY(-6deg) translateY(-6px)}}@keyframes llBotPulse{0%{transform:scale(0.96);opacity:0.75}70%{transform:scale(1.18);opacity:0}100%{transform:scale(1.18);opacity:0}}@keyframes llBotBounce{0%,80%,100%{transform:translateY(0);opacity:0.45}40%{transform:translateY(-5px);opacity:1}}@keyframes llBotIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}@media (max-width:520px){.ll-bot-root{right:14px;bottom:calc(14px+env(safe-area-inset-bottom,0px))}.ll-bot-fab{width:58px;height:58px;border-radius:18px}.ll-bot-tooltip{display:none}.ll-bot-panel{left:12px;right:12px;bottom:calc(86px+env(safe-area-inset-bottom,0px));width:auto;max-width:none;height:70vh;max-height:calc(100vh - 110px)}.ll-bot-msg{max-width:90%}}@media (prefers-reduced-motion:reduce){.ll-bot-fab{animation:none}.ll-bot-fab-ring{animation:none;opacity:0.35}.ll-bot-typing span{animation:none}.ll-bot-msg{animation:none}.ll-bot-panel,.ll-bot-fab{transition:opacity 0.15s ease}}
+/* Keeps the chatbot fixed at the bottom-right corner */
+.ll-bot-root {
+  position:fixed;
+  right:22px;
+  bottom:calc(22px+env(safe-area-inset-bottom,0px));
+  z-index:95
+}
+
+/* Wrapper for the round chatbot button */
+.ll-bot-fab-wrap {
+  position:relative;
+  perspective:700px
+}
+
+/* The round button used to open/close chatbot */
+.ll-bot-fab {
+  position:relative;
+  width:64px;
+  height:64px;
+  border-radius:20px;
+  border:1px solid rgba(255,255,255,0.38);
+  background:radial-gradient(circle at 28% 22%,#60a5fa 0%,#2563eb 52%,#1e3a8a 100%);
+  color:#fff;
+  cursor:pointer;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  transform-style:preserve-3d;
+  transform:rotateX(10deg) rotateY(-10deg) translateZ(0);
+  box-shadow:0 14px 28px rgba(30,58,138,0.36),0 6px 0 #1d4ed8,inset 0 2px 5px rgba(255,255,255,0.55);
+  transition:transform 0.28s cubic-bezier(0.22,1,0.36,1),box-shadow 0.28s ease;
+  animation:llBotFloat 3.4s ease-in-out infinite
+}
+
+.ll-bot-fab:hover {
+  animation-play-state:paused;
+  transform:rotateX(0deg) rotateY(0deg) translateY(-4px) scale(1.05);
+  box-shadow:0 20px 36px rgba(37,99,235,0.45),0 8px 0 #1e40af,inset 0 2px 8px rgba(255,255,255,0.65)
+}
+
+.ll-bot-fab:active {
+  transform:translateY(2px) scale(0.98);
+  box-shadow:0 8px 16px rgba(30,58,138,0.35),0 2px 0 #1e40af
+}
+
+/* Soft animated ring around the chatbot button */
+.ll-bot-fab-ring {
+  position:absolute;
+  inset:-6px;
+  border-radius:24px;
+  border:2px solid rgba(59,130,246,0.35);
+  pointer-events:none;
+  animation:llBotPulse 2.6s ease-out infinite
+}
+
+/* Small "AI" label on the chatbot button */
+.ll-bot-fab-badge {
+  position:absolute;
+  top:-7px;
+  right:-7px;
+  background:linear-gradient(135deg,#22c55e,#15803d);
+  color:#fff;
+  font-size:0.65rem;
+  font-weight:700;
+  letter-spacing:0.04em;
+  padding:2px 6px;
+  border-radius:999px;
+  border:2px solid #fff;
+  box-shadow:0 3px 8px rgba(15,23,42,0.25);
+  transform:translateZ(16px)
+}
+
+/* Small tooltip text shown near chatbot button */
+.ll-bot-tooltip {
+  position:absolute;
+  right:76px;
+  bottom:16px;
+  background:#0f172a;
+  color:#fff;
+  font-size:0.78rem;
+  font-weight:600;
+  white-space:nowrap;
+  padding:0.42rem 0.72rem;
+  border-radius:9px;
+  box-shadow:0 8px 20px rgba(15,23,42,0.22);
+  opacity:0;
+  transform:translateX(8px);
+  pointer-events:none;
+  transition:opacity 0.2s ease,transform 0.2s ease
+}
+
+.ll-bot-fab-wrap:hover+.ll-bot-tooltip,.ll-bot-fab:focus-visible+.ll-bot-tooltip {
+  opacity:1;
+  transform:translateX(0)
+}
+
+/* Chatbot popup box (hidden by default, visible when open) */
+.ll-bot-panel {
+  position:fixed;
+  right:22px;
+  bottom:calc(98px+env(safe-area-inset-bottom,0px));
+  width:375px;
+  max-width:calc(100vw - 24px);
+  height:520px;
+  max-height:calc(100vh - 130px);
+  background:rgba(255,255,255,0.97);
+  backdrop-filter:blur(14px);
+  border:1px solid rgba(191,219,254,0.9);
+  border-radius:20px;
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+  transform-origin:bottom right;
+  transform:rotateX(12deg) rotateY(-6deg) translateY(18px) scale(0.9);
+  opacity:0;
+  pointer-events:none;
+  box-shadow:0 30px 60px rgba(15,23,42,0.28),0 10px 0 rgba(37,99,235,0.16),0 0 0 1px rgba(255,255,255,0.6) inset,inset 0 1px 0 rgba(255,255,255,0.9);
+  transition:transform 0.3s cubic-bezier(0.22,1,0.36,1),opacity 0.22s ease
+}
+
+.ll-bot-panel.is-open {
+  opacity:1;
+  pointer-events:auto;
+  transform:rotateX(0deg) rotateY(0deg) translateY(0) scale(1)
+}
+
+/* Top bar of chatbot (title, online status, buttons) */
+.ll-bot-head {
+  position:relative;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:0.65rem;
+  padding:0.85rem 1rem;
+  background:linear-gradient(135deg,#0f172a 0%,#1e3a8a 55%,#2563eb 100%);
+  color:#fff;
+  box-shadow:0 4px 14px rgba(15,23,42,0.25);
+  overflow:hidden
+}
+
+.ll-bot-head::after {
+  content:'';
+  position:absolute;
+  inset:0;
+  background:linear-gradient(180deg,rgba(255,255,255,0.18),transparent 55%);
+  pointer-events:none
+}
+
+/* Left side of chatbot header: bot icon and name */
+.ll-bot-head-left {
+  display:flex;
+  align-items:center;
+  gap:0.65rem;
+  min-width:0;
+  position:relative;
+  z-index:1
+}
+
+/* Small bot icon circle */
+.ll-bot-orb {
+  width:38px;
+  height:38px;
+  border-radius:12px;
+  background:radial-gradient(circle at 30% 25%,#93c5fd,#2563eb 70%,#1e3a8a);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex-shrink:0;
+  box-shadow:0 4px 10px rgba(0,0,0,0.28),inset 0 1px 3px rgba(255,255,255,0.6);
+  transform:translateZ(8px)
+}
+
+/* Chatbot name and "Online" text */
+.ll-bot-title {
+  font-size:0.96rem;
+  font-weight:700;
+  line-height:1.2
+}
+
+.ll-bot-sub {
+  font-size:0.72rem;
+  color:#bfdbfe;
+  display:flex;
+  align-items:center;
+  gap:0.35rem
+}
+
+.ll-bot-dot {
+  width:7px;
+  height:7px;
+  border-radius:50%;
+  background:#4ade80;
+  box-shadow:0 0 8px #4ade80
+}
+
+/* Buttons on chatbot header (clear chat / close) */
+.ll-bot-head-actions {
+  display:flex;
+  align-items:center;
+  gap:0.35rem;
+  position:relative;
+  z-index:1
+}
+
+/* Style for small header icon buttons */
+.ll-bot-icon-btn {
+  width:30px;
+  height:30px;
+  border-radius:8px;
+  border:1px solid rgba(255,255,255,0.2);
+  background:rgba(255,255,255,0.1);
+  color:#fff;
+  cursor:pointer;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  font-size:0.9rem;
+  transition:background 0.15s ease,transform 0.15s ease
+}
+
+.ll-bot-icon-btn:hover {
+  background:rgba(255,255,255,0.22);
+  transform:translateY(-1px)
+}
+
+/* Chat messages area (scrolls when messages grow) */
+.ll-bot-messages {
+  flex:1;
+  overflow-y:auto;
+  padding:0.9rem;
+  display:flex;
+  flex-direction:column;
+  gap:0.7rem;
+  background:radial-gradient(circle at top right,rgba(219,234,254,0.55),transparent 55%),#f8fafc
+}
+
+.ll-bot-messages::-webkit-scrollbar {
+  width:6px
+}
+
+.ll-bot-messages::-webkit-scrollbar-thumb {
+  background:#cbd5e1;
+  border-radius:999px
+}
+
+/* Message bubbles (user messages and bot replies) */
+.ll-bot-msg {
+  max-width:86%;
+  padding:0.65rem 0.85rem;
+  border-radius:14px;
+  font-size:0.86rem;
+  line-height:1.48;
+  word-break:break-word;
+  animation:llBotIn 0.2s ease both
+}
+
+.ll-bot-msg.user {
+  align-self:flex-end;
+  background:linear-gradient(135deg,#3b82f6,#1d4ed8);
+  color:#fff;
+  border-bottom-right-radius:4px;
+  box-shadow:0 6px 14px rgba(37,99,235,0.26),inset 0 1px 0 rgba(255,255,255,0.28)
+}
+
+.ll-bot-msg.assistant {
+  align-self:flex-start;
+  background:#fff;
+  color:#0f172a;
+  border:1px solid #e2e8f0;
+  border-bottom-left-radius:4px;
+  box-shadow:0 4px 12px rgba(15,23,42,0.08),0 2px 0 rgba(226,232,240,0.9)
+}
+
+.ll-bot-msg.assistant ul {
+  margin:0.35rem 0 0.2rem 1.15rem
+}
+
+/* Error text style inside chatbot messages */
+.ll-bot-error {
+  color:#dc2626;
+  font-weight:600
+}
+
+/* Suggested question buttons shown by chatbot */
+.ll-bot-chips {
+  display:flex;
+  flex-wrap:wrap;
+  gap:0.4rem;
+  margin-top:0.2rem
+}
+
+/* Style for one suggestion button */
+.ll-bot-chip {
+  border:1px solid #bfdbfe;
+  background:#eff6ff;
+  color:#1d4ed8;
+  font:inherit;
+  font-size:0.76rem;
+  font-weight:600;
+  padding:0.34rem 0.65rem;
+  border-radius:999px;
+  cursor:pointer;
+  box-shadow:0 2px 0 #dbeafe;
+  transition:transform 0.15s ease,background 0.15s ease,box-shadow 0.15s ease
+}
+
+.ll-bot-chip:hover {
+  background:#dbeafe;
+  transform:translateY(-1px);
+  box-shadow:0 4px 8px rgba(37,99,235,0.16)
+}
+
+/* "Bot is typing..." dots animation */
+.ll-bot-typing {
+  display:inline-flex;
+  align-items:center;
+  gap:4px;
+  padding:0.2rem 0.1rem
+}
+
+.ll-bot-typing span {
+  width:7px;
+  height:7px;
+  border-radius:50%;
+  background:#3b82f6;
+  animation:llBotBounce 1.1s infinite ease-in-out
+}
+
+.ll-bot-typing span:nth-child(2) {
+  animation-delay:0.16s
+}
+
+.ll-bot-typing span:nth-child(3) {
+  animation-delay:0.32s
+}
+
+/* Input area where user types a message */
+.ll-bot-form {
+  display:flex;
+  align-items:flex-end;
+  gap:0.5rem;
+  padding:0.72rem 0.85rem;
+  background:#fff;
+  border-top:1px solid var(--border,#e2e8f0);
+  box-shadow:0 -6px 16px rgba(15,23,42,0.05)
+}
+
+/* Text box for typing chatbot message */
+.ll-bot-input {
+  flex:1;
+  min-height:38px;
+  max-height:96px;
+  resize:none;
+  border:1px solid var(--border,#e2e8f0);
+  border-radius:11px;
+  padding:0.52rem 0.75rem;
+  font:inherit;
+  font-size:0.86rem;
+  line-height:1.35;
+  background:#f8fafc
+}
+
+.ll-bot-input:focus {
+  outline:none;
+  border-color:#2563eb;
+  background:#fff;
+  box-shadow:0 0 0 3px rgba(37,99,235,0.12)
+}
+
+/* Send message button */
+.ll-bot-send {
+  height:38px;
+  padding:0 0.95rem;
+  border:none;
+  border-radius:11px;
+  background:linear-gradient(135deg,#3b82f6,#1d4ed8);
+  color:#fff;
+  font:inherit;
+  font-size:0.84rem;
+  font-weight:700;
+  cursor:pointer;
+  box-shadow:0 4px 12px rgba(37,99,235,0.3),0 2px 0 #1e40af;
+  transition:transform 0.15s ease,opacity 0.15s ease
+}
+
+.ll-bot-send:hover:not(:disabled) {
+  transform:translateY(-1px)
+}
+
+.ll-bot-send:active:not(:disabled) {
+  transform:translateY(1px);
+  box-shadow:0 1px 0 #1e40af
+}
+
+.ll-bot-send:disabled {
+  opacity:0.55;
+  cursor:not-allowed
+}
+
+/* Animation that makes chatbot button float a little */
+@keyframes llBotFloat {
+  0%,100% {
+    transform:rotateX(10deg) rotateY(-10deg) translateY(0)
+  }
+  50% {
+    transform:rotateX(6deg) rotateY(-6deg) translateY(-6px)
+  }
+}
+
+/* Animation for the pulsing ring */
+@keyframes llBotPulse {
+  0% {
+    transform:scale(0.96);
+    opacity:0.75
+  }
+  70% {
+    transform:scale(1.18);
+    opacity:0
+  }
+  100% {
+    transform:scale(1.18);
+    opacity:0
+  }
+}
+
+/* Animation for typing dots */
+@keyframes llBotBounce {
+  0%,80%,100% {
+    transform:translateY(0);
+    opacity:0.45
+  }
+  40% {
+    transform:translateY(-5px);
+    opacity:1
+  }
+}
+
+/* Small fade/slide animation when a message appears */
+@keyframes llBotIn {
+  from {
+    opacity:0;
+    transform:translateY(6px)
+  }
+  to {
+    opacity:1;
+    transform:translateY(0)
+  }
+}
+
+/* Mobile screen adjustments for chatbot size/position */
+@media (max-width:520px) {
+  .ll-bot-root {
+    right:14px;
+    bottom:calc(14px+env(safe-area-inset-bottom,0px))
+  }
+  .ll-bot-fab {
+    width:58px;
+    height:58px;
+    border-radius:18px
+  }
+  .ll-bot-tooltip {
+    display:none
+  }
+  .ll-bot-panel {
+    left:12px;
+    right:12px;
+    bottom:calc(86px+env(safe-area-inset-bottom,0px));
+    width:auto;
+    max-width:none;
+    height:70vh;
+    max-height:calc(100vh - 110px)
+  }
+  .ll-bot-msg {
+    max-width:90%
+  }
+}
+
+/* Turns off most animations if user prefers reduced motion */
+@media (prefers-reduced-motion:reduce) {
+  .ll-bot-fab {
+    animation:none
+  }
+  .ll-bot-fab-ring {
+    animation:none;
+    opacity:0.35
+  }
+  .ll-bot-typing span {
+    animation:none
+  }
+  .ll-bot-msg {
+    animation:none
+  }
+  .ll-bot-panel,.ll-bot-fab {
+    transition:opacity 0.15s ease
+  }
+}
