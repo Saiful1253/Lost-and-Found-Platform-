@@ -71,14 +71,15 @@ if (!requireAdminAuth()) {
   }
 
   async function loadPageData() {
-    setApiStatus('Loading...');
+    const endpoint = '/admin/categories';
+    if (!peekAdminPageCache(endpoint)) setApiStatus('Loading...');
     try {
-      const response = await apiRequest('/admin/categories');
+      const response = await apiRequest(endpoint);
       categories = response.data || [];
       renderCategories();
       setApiStatus('API Connected');
     } catch (error) {
-      categoriesBody.innerHTML = `<tr><td colspan="7" class="category-message">Could not load categories: ${esc(error.message)}</td></tr>`;
+      if (!categories.length) categoriesBody.innerHTML = `<tr><td colspan="7" class="category-message">Could not load categories: ${esc(error.message)}</td></tr>`;
       setApiStatus('API Error', true);
       showToast(error.message, true);
     }
