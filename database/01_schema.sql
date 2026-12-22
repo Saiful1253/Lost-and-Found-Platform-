@@ -303,6 +303,22 @@ CREATE INDEX IF NOT EXISTS idx_message_reports_status   ON message_reports (stat
 CREATE INDEX IF NOT EXISTS idx_notifications_user_unread ON notifications (user_id, is_read, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_audit_logs_created       ON audit_logs (created_at DESC);
 
+-- Fast primary-photo lookups used by every listing query
+CREATE INDEX IF NOT EXISTS idx_item_photos_found_primary  ON item_photos (found_item_id, is_primary) WHERE found_item_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_item_photos_lost_primary   ON item_photos (lost_report_id, is_primary) WHERE lost_report_id IS NOT NULL;
+-- Trigram indexes for ILIKE '%term%' catalog searches
+CREATE INDEX IF NOT EXISTS idx_found_items_title_trgm     ON found_items USING gin (title gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_found_items_location_trgm  ON found_items USING gin (location_text gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_lost_reports_title_trgm    ON lost_reports USING gin (title gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_lost_reports_desc_trgm     ON lost_reports USING gin (description gin_trgm_ops);
+-- Newest-first catalog ordering
+CREATE INDEX IF NOT EXISTS idx_found_items_status_created ON found_items (status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_lost_reports_status_created ON lost_reports (status, created_at DESC);
+-- Item detail, chat and conversation lookups
+CREATE INDEX IF NOT EXISTS idx_chat_permissions_item_owner ON chat_permissions (found_item_id, owner_id);
+CREATE INDEX IF NOT EXISTS idx_messages_unread             ON messages (conversation_id, is_read, sender_id);
+CREATE INDEX IF NOT EXISTS idx_conversations_participants  ON conversations (finder_id, owner_id);
+
 -- ---------------------------------------------------------------------
 -- Triggers: updated_at, chat participant validation, notifications
 -- ---------------------------------------------------------------------
