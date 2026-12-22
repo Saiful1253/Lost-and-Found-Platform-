@@ -1,1 +1,4 @@
-.item-desc { max-width: 320px; }
+/* Admin lost-reports page specific styles */
+.item-desc {
+  max-width: 320px;
+}
