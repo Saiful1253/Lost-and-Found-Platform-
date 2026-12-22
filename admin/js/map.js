@@ -214,7 +214,8 @@ if (!requireAdminAuth()) { /* redirected to login */ } else {
   }
 
   async function loadPageData() {
-    setApiStatus('Loading...');
+    const warm = !!peekAdminPageCache('/admin/map-points');
+    if (!warm && !points.found.length && !points.lost.length) setApiStatus('Loading...');
     const leafletReady = typeof L !== 'undefined';
 
     if (leafletReady) {
@@ -237,14 +238,12 @@ if (!requireAdminAuth()) { /* redirected to login */ } else {
         setApiStatus('API Connected');
       }
     } catch (e) {
-      points = { found: [], lost: [] };
-      renderTable();
-      if (leafletReady) renderMarkers();
+      if (!points.found.length && !points.lost.length) { points = { found: [], lost: [] }; renderTable(); if (leafletReady) renderMarkers(); }
       showNotice('Could not load map data. Check that the backend is running and has the latest code (restart it after updates).');
       setApiStatus('API Error', true);
       showToast(e.message, true);
     }
-    await loadLiveLocations();
+    loadLiveLocations(); // non-blocking
   }
 
   window.locatePoint = locatePoint;
@@ -252,8 +251,8 @@ if (!requireAdminAuth()) { /* redirected to login */ } else {
   window.renderMarkers = renderMarkers;
   window.loadPageData = loadPageData;
   onAdminDataChanged(loadPageData);
-  onAdminLiveLocationsChanged(loadLiveLocations);
-  window.setInterval(loadLiveLocations, 15000);
+  onAdminLiveLocationsChanged(() => { markAdminPageCacheStale(); loadLiveLocations(); });
+  // Live location updates come via SSE (ll:live-location-changed). No polling.
 
   loadPageData();
 }
