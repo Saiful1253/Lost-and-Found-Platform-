@@ -7,9 +7,11 @@ const pool = new Pool({
   database: process.env.DB_NAME || 'lostlink_db',
   user: process.env.DB_USER || 'postgres',
   password: process.env.DB_PASSWORD || 'postgres',
-  max: 20, // maximum connection pool size
+  max: parseInt(process.env.DB_POOL_MAX || '20', 10), // maximum connection pool size
   idleTimeoutMillis: 30000,
-  connectionTimeoutMillis: 2000,
+  connectionTimeoutMillis: 5000,
+  keepAlive: true,
+  keepAliveInitialDelayMillis: 10000,
 });
 
 pool.on('error', (err) => {
