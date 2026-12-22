@@ -111,12 +111,16 @@ if (!requireAdminAuth()) {
 
   async function loadPageData() {
     const version = ++loadVersion;
-    setApiStatus('Loading...');
-    tbody.innerHTML = '<tr><td colspan="12">Loading reports…</td></tr>';
-    pageInfo.textContent = 'Loading reports…';
+    const params = getFilters();
+    const endpoint = `/admin/lost-reports?${params.toString()}`;
+    const warm = !!peekAdminPageCache(endpoint);
+    if (!warm && !rowsData.length) {
+      setApiStatus('Loading...');
+      tbody.innerHTML = '<tr><td colspan="12">Loading reports…</td></tr>';
+      pageInfo.textContent = 'Loading reports…';
+    }
     try {
-      const params = getFilters();
-      const response = await apiRequest(`/admin/lost-reports?${params.toString()}`);
+      const response = await apiRequest(endpoint);
       if (version !== loadVersion) return;
       rowsData = response.data || [];
       total = Number(response.meta && response.meta.total) || 0;
@@ -124,10 +128,11 @@ if (!requireAdminAuth()) {
       setApiStatus('API Connected');
     } catch (error) {
       if (version !== loadVersion) return;
-      rowsData = [];
-      total = 0;
-      tbody.innerHTML = `<tr><td colspan="12">${esc(error.message || 'Could not load reports.')}</td></tr>`;
-      updatePagination();
+      if (!rowsData.length) {
+        rowsData = []; total = 0;
+        tbody.innerHTML = `<tr><td colspan="12">${esc(error.message || 'Could not load reports.')}</td></tr>`;
+        updatePagination();
+      }
       setApiStatus('API Error', true);
       showToast(error.message || 'Could not load lost reports.', true);
     }
