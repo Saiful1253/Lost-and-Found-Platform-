@@ -1,0 +1,186 @@
+/* claims.css (split from app.css) */
+/* Claims page: list on left, selected claim details on right */
+.claims-layout {
+  display:grid;
+  grid-template-columns:minmax(270px,0.78fr) minmax(0,1.5fr);
+  gap:1.5rem;
+  align-items:start
+}
+
+.claims-layout>div,#claimDetailCard {
+  min-width:0
+}
+
+.claims-layout>div>/* Reusable white card box */
+.card {
+  padding:1.25rem
+}
+
+#claimDetailCard {
+  padding:clamp(1.25rem,2.5vw,2rem)
+}
+
+.claims-layout /* Simple flex row helper classes */
+.flex-between {
+  align-items:center;
+  gap:0.75rem
+}
+
+/* One claim row/button in the claims list */
+.claim-row {
+  display:block;
+  width:100%;
+  text-align:left;
+  border:1px solid var(--border);
+  border-radius:12px;
+  background:var(--surface);
+  color:var(--text);
+  padding:0.95rem 1rem;
+  margin-bottom:0.65rem;
+  cursor:pointer;
+  transition:border-color 0.16s ease,background 0.16s ease,box-shadow 0.16s ease,transform 0.16s ease
+}
+
+.claim-row:hover {
+  border-color:var(--primary);
+  background:var(--primary-soft);
+  transform:translateY(-1px)
+}
+
+.claim-row-active {
+  border-color:var(--primary);
+  background:var(--primary-soft);
+  box-shadow:0 0 0 3px rgba(37,99,235,0.12)
+}
+
+.claim-row .cell-sub {
+  margin-top:0.45rem;
+  line-height:1.45
+}
+
+/* Claim info fields (status, date, item, etc.) */
+.claim-facts {
+  display:flex;
+  flex-wrap:wrap;
+  gap:0.65rem;
+  margin:1rem 0 1.25rem
+}
+
+.claim-facts>div {
+  min-width:145px;
+  padding:0.7rem 0.85rem;
+  border:1px solid var(--border);
+  border-radius:10px;
+  background:var(--bg)
+}
+
+.claim-facts dt {
+  font-size:0.72rem;
+  text-transform:uppercase;
+  letter-spacing:0.05em;
+  color:var(--muted)
+}
+
+.claim-facts dd {
+  margin:0.15rem 0 0;
+  font-size:0.9rem;
+  font-weight:600
+}
+
+/* Section heading and message text inside claim details */
+.claim-section-title {
+  font-size:0.9rem;
+  margin:1.35rem 0 0.55rem
+}
+
+.claim-statement {
+  font-size:0.92rem;
+  line-height:1.65;
+  white-space:pre-wrap;
+  padding:0.9rem 1rem;
+  border:1px solid var(--border);
+  border-left:3px solid var(--primary);
+  border-radius:0 10px 10px 0;
+  background:var(--bg)
+}
+
+/* Uploaded proof files/images shown in claim details */
+.proof-list {
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(150px,1fr));
+  gap:0.75rem
+}
+
+.proof-item {
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  gap:0.55rem;
+  min-width:0;
+  border:1px solid var(--border);
+  border-radius:12px;
+  padding:0.8rem;
+  background:var(--surface)
+}
+
+.proof-item .cell-sub {
+  line-height:1.45;
+  overflow-wrap:anywhere
+}
+
+.proof-image {
+  width:100%;
+  max-height:180px;
+  object-fit:cover;
+  border-radius:6px;
+  display:block
+}
+
+.claims-layout .form-group label {
+  color:var(--text)
+}
+
+.claims-layout /* Expandable box for forms/actions */
+.action-panel {
+  margin-top:1.25rem;
+  padding:1.1rem;
+  border:1px solid var(--border);
+  border-radius:14px;
+  background:var(--bg)
+}
+
+.claims-layout .action-panel>label {
+  display:block;
+  margin-bottom:0.25rem
+}
+
+.claims-layout .action-panel textarea,.claims-layout .action-panel input[type="text"],.claims-layout .action-panel select,.claims-layout .action-panel input[type="file"] {
+  width:100%;
+  min-width:0;
+  padding:0.7rem 0.8rem;
+  border:1px solid var(--border);
+  border-radius:9px;
+  background:var(--surface);
+  color:var(--text);
+  font:inherit
+}
+
+.claims-layout .action-panel textare/* Default look for links and images */
+a {
+  min-height:100px;
+  resize:vertical
+}
+
+.claims-layout .action-panel /* Small helper text and error message text */
+.hint {
+  margin-bottom:0.65rem
+}
+
+.claims-layout .action-panel /* Submit/cancel buttons area in forms */
+.form-actions {
+  margin-top:0.85rem
+}
+
+.claims-layout .action-panel .error-text {
+  margin-top:0.45rem
+}
