@@ -1,0 +1,128 @@
+/* item-detail.css (split from app.css) */
+/* Item detail page: image on left, details on right */
+.detail-grid {
+  display:grid;
+  grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);
+  gap:2rem;
+  align-items:start
+}
+
+.detail-medi/* Default look for links and images */
+a {
+  width:100%;
+  aspect-ratio:4 / 3;
+  object-fit:cover;
+  border-radius:14px;
+  background:#e8edf5;
+  border:1px solid var(--border)
+}
+
+.detail-media.placeholder {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-size:3rem;
+  color:#94a3b8
+}
+
+/* Small thumbnail images under main photo */
+.detail-thumbs {
+  display:flex;
+  gap:0.5rem;
+  margin-top:0.65rem;
+  flex-wrap:wrap
+}
+
+.thumb-btn {
+  width:70px;
+  height:70px;
+  padding:0;
+  border:1px solid var(--border);
+  border-radius:9px;
+  overflow:hidden;
+  background:#fff;
+  cursor:pointer
+}
+
+.thumb-btn:hover {
+  border-color:var(--primary)
+}
+
+.thumb-btn img {
+  width:100%;
+  height:100%;
+  object-fit:cover
+}
+
+/* Key details like category, date, status */
+.detail-facts {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(130px,1fr));
+  gap:0.85rem;
+  margin:1.1rem 0
+}
+
+.fact-label {
+  font-size:0.72rem;
+  text-transform:uppercase;
+  letter-spacing:0.05em;
+  color:var(--muted)
+}
+
+.fact-value {
+  font-size:0.95rem;
+  font-weight:600;
+  margin-top:0.15rem
+}
+
+/* Location text and map area on detail page */
+.detail-location {
+  background:#f8fafc;
+  border:1px solid var(--border);
+  border-radius:10px;
+  padding:0.85rem 1rem
+}
+
+.detail-map-wrap {
+  margin-top:0.7rem
+}
+
+.detail-map {
+  width:100%;
+  height:280px;
+  overflow:hidden;
+  border:1px solid var(--border);
+  border-radius:9px;
+  background:#e8edf5;
+  z-index:0
+}
+
+.detail-map-message {
+  margin:0.45rem 0 0
+}
+
+/* Action buttons on detail page (claim/report etc.) */
+.action-row {
+  display:flex;
+  gap:0.6rem;
+  flex-wrap:wrap;
+  margin-top:1rem
+}
+
+/* Expandable box for forms/actions */
+.action-panel {
+  margin-top:1rem;
+  padding:1rem;
+  border:1px solid var(--border);
+  border-radius:10px;
+  background:#f8fafc
+}
+
+.action-panel textarea,.action-panel input[type="text"] {
+  min-height:84px
+}
+
+.action-panel textare/* Default look for links and images */
+a {
+  min-height:84px
+}
