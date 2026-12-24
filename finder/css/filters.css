@@ -1,0 +1,88 @@
+/* filters.css (split from app.css) */
+/* Filter inputs on browse/catalog page */
+.catalog-filters {
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:0.75rem;
+  align-items:end
+}
+
+.catalog-filters .filter-field {
+  display:flex;
+  flex-direction:column;
+  gap:0.3rem;
+  min-width:0
+}
+
+.catalog-filters .filter-field label {
+  font-size:0.72rem;
+  font-weight:700;
+  letter-spacing:0.05em;
+  text-transform:uppercase;
+  color:var(--muted)
+}
+
+.catalog-filters input,.catalog-filters select {
+  width:100%;
+  min-width:0;
+  flex:none
+}
+
+.catalog-filters .filter-grow {
+  grid-column:span 2
+}
+
+.catalog-filters .filter-actions {
+  display:flex;
+  gap:0.5rem;
+  flex-wrap:nowrap;
+  align-items:center
+}
+
+.catalog-filters .filter-actions /* Common button styles used across pages */
+.btn {
+  padding:0.65rem 0.9rem;
+  white-space:nowrap;
+  flex:1;
+  justify-content:center
+}
+
+/* Small note line for status/help text */
+.state-note {
+  display:flex;
+  align-items:flex-start;
+  gap:0.5rem;
+  flex-wrap:wrap;
+  font-size:0.82rem;
+  color:var(--muted);
+  margin-top:0.75rem;
+  line-height:1.5
+}
+
+.state-note strong {
+  color:var(--text)
+}
+
+.state-note /* Small colored status labels (Active, Claimed, etc.) */
+.pill {
+  flex-shrink:0
+}
+
+/* Shows coordinates/link text */
+.coords-line {
+  font-size:0.8rem;
+  color:var(--muted);
+  margin-top:0.35rem
+}
+
+.coords-line /* Default look for links and images */
+a {
+  color:var(--primary);
+  font-weight:600
+}
+
+/* Clear focus outline for keyboard users */
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,[role="button"]:focus-visible {
+  outline:2px solid var(--primary);
+  outline-offset:2px
+}
