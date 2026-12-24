@@ -1,0 +1,116 @@
+/* forms.css (split from app.css) */
+/* Two-column form layout */
+.form-grid {
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:1rem
+}
+
+/* Label + input/textarea/select styling */
+.form-group {
+  display:flex;
+  flex-direction:column;
+  gap:0.4rem
+}
+
+.form-group.full {
+  grid-column:1 / -1
+}
+
+.form-group label {
+  font-size:0.85rem;
+  font-weight:600;
+  color:#334155
+}
+
+.form-group input,.form-group select,.form-group textare/* Default look for links and images */
+a {
+  width:100%;
+  padding:0.7rem 0.9rem;
+  border:1px solid var(--border);
+  border-radius:9px;
+  font-size:0.95rem;
+  background:#fff;
+  outline:none;
+  font-family:inherit
+}
+
+.form-group textare/* Default look for links and images */
+a {
+  min-height:110px;
+  resize:vertical
+}
+
+.form-group input:focus,.form-group select:focus,.form-group textarea:focus {
+  border-color:var(--primary);
+  box-shadow:0 0 0 3px rgba(37,99,235,0.12)
+}
+
+/* Password field with eye button to show/hide password */
+.password-input {
+  position:relative
+}
+
+.password-input input {
+  padding-right:3rem
+}
+
+.password-toggle {
+  position:absolute;
+  top:50%;
+  right:0.65rem;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  width:2rem;
+  height:2rem;
+  padding:0;
+  border:0;
+  border-radius:6px;
+  background:transparent;
+  color:var(--muted);
+  cursor:pointer;
+  transform:translateY(-50%)
+}
+
+.password-toggle:hover {
+  color:var(--primary)
+}
+
+.password-toggle:focus-visible {
+  outline:2px solid var(--primary);
+  outline-offset:2px
+}
+
+.password-toggle svg {
+  width:1.2rem;
+  height:1.2rem
+}
+
+.password-toggle .icon-eye-off,.password-toggle[aria-pressed="true"] .icon-eye {
+  display:none
+}
+
+.password-toggle[aria-pressed="true"] .icon-eye-off {
+  display:block
+}
+
+/* Small helper text and error message text */
+.hint {
+  font-size:0.78rem;
+  color:var(--muted)
+}
+
+.error-text {
+  font-size:0.82rem;
+  color:var(--danger);
+  min-height:1.1rem
+}
+
+/* Submit/cancel buttons area in forms */
+.form-actions {
+  display:flex;
+  gap:0.7rem;
+  flex-wrap:wrap;
+  margin-top:1.25rem
+}
