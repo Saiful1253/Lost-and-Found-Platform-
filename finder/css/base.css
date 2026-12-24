@@ -1,17 +1,17 @@
 /* base.css (split from app.css) */
 /* Main colors, spacing, and shadow values used all over the site */
 :root {
-  --bg:#f6f7fb;
-  --surface:#ffffff;
-  --primary:#2563eb;
-  --primary-hover:#1d4ed8;
-  --primary-soft:#dbeafe;
-  --success:#16a34a;
-  --danger:#dc2626;
-  --warning:#d97706;
-  --text:#0f172a;
-  --muted:#64748b;
-  --border:#e2e8f0;
+  --bg:#eef4ff;          /* lightmode: সব পেজের background */
+  --surface:#ffffff;     /* lightmode: কার্ড/বক্সের background */
+  --primary:#2563eb;     /* lightmode: নীল accent */
+  --primary-hover:#1d4ed8; /* lightmode: নীল hover */
+  --primary-soft:#dbeafe;  /* lightmode: হালকা নীল */
+  --success:#16a34a;     /* সবুজ (success) রং */
+  --danger:#dc2626;      /* লাল (error/delete) রং */
+  --warning:#d97706;     /* কমলা (warning) রং */
+  --text:#0f172a;        /* lightmode: মূল লেখা */
+  --muted:#64748b;       /* lightmode: ম্লান লেখা */
+  --border:#e2e8f0;      /* lightmode: বর্ডার */
   --radius:12px;
   --shadow:0 1px 2px rgba(15,23,42,0.06);
   --shadow-lg:0 12px 32px rgba(15,23,42,0.10)
