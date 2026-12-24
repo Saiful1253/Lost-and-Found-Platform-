@@ -1,0 +1,33 @@
+/* notifications.css (split from app.css) */
+/* Single notification card */
+.notice {
+  display:flex;
+  gap:0.8rem;
+  padding:1rem 1.1rem;
+  border:1px solid var(--border);
+  border-radius:12px;
+  background:#fff;
+  margin-bottom:0.75rem
+}
+
+.notice-unread {
+  border-color:#bfdbfe;
+  background:#f8fbff
+}
+
+.notice-dot {
+  width:9px;
+  height:9px;
+  border-radius:50%;
+  background:#cbd5e1;
+  margin-top:0.45rem;
+  flex-shrink:0
+}
+
+.notice-unread .notice-dot {
+  background:var(--primary)
+}
+
+.notice-body {
+  flex:1
+}
