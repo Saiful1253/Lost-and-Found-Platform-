@@ -1,0 +1,42 @@
+/* auth.css (split from app.css) */
+/* Sign in / sign up page centered card layout */
+.auth-wrap {
+  flex:1;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:2.5rem 1.25rem
+}
+
+.auth-card {
+  width:100%;
+  max-width:440px;
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:16px;
+  box-shadow:var(--shadow-lg);
+  padding:2rem
+}
+
+.auth-card h1 {
+  font-size:1.45rem
+}
+
+.auth-card .sub {
+  color:var(--muted);
+  font-size:0.9rem;
+  margin:0.4rem 0 1.5rem
+}
+
+.auth-foot {
+  margin-top:1.25rem;
+  font-size:0.88rem;
+  color:var(--muted);
+  text-align:center
+}
+
+.auth-foot /* Default look for links and images */
+a {
+  color:var(--primary);
+  font-weight:600
+}
