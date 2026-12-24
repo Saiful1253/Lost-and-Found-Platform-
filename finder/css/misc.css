@@ -1,0 +1,70 @@
+/* misc.css (split from app.css) */
+/* Small role tag beside logo (Finder/Item Owner) */
+.brand-tag {
+  font-size:0.62rem;
+  font-weight:700;
+  letter-spacing:0.05em;
+  text-transform:uppercase;
+  background:var(--primary-soft);
+  color:var(--primary-hover);
+  padding:0.15rem 0.42rem;
+  border-radius:999px;
+  margin-left:0.4rem;
+  vertical-align:middle
+}
+
+/* Icon-style nav button/link */
+.nav-icon {
+  padding:0.4rem 0.55rem;
+  border-radius:8px;
+  font-size:1.05rem;
+  line-height:1
+}
+
+.nav-icon:hover {
+  background:#f1f5f9
+}
+.nav-user {
+  display:flex;
+  align-items:center;
+  gap:0.5rem;
+  padding:0.25rem 0.4rem;
+  border-radius:8px
+}
+
+.nav-user:hover {
+  background:#f1f5f9
+}
+
+.nav-user-name {
+  font-size:0.88rem;
+  font-weight:600;
+  max-width:130px;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap
+}
+
+/* Red toast for error messages */
+.toast-error {
+  background:#991b1b
+}
+
+.center {
+  text-align:center
+}
+
+.mt-1 {
+  margin-top:0.75rem
+}
+
+.mt-2 {
+  margin-top:1.5rem
+}
+
+/* Small note text under forms */
+.form-note {
+  font-size:0.82rem;
+  color:var(--muted);
+  margin-top:0.5rem
+}
