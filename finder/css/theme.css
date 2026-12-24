@@ -23,16 +23,16 @@
 /* Dark mode color values */
 [data-theme="dark"] {
   color-scheme:dark;
-  --bg:#0b1120;
-  --surface:#111827;
-  --primary:#3b82f6;
-  --primary-hover:#60a5fa;
-  --primary-soft:rgba(59,130,246,0.18);
-  --text:#f1f5f9;
-  --muted:#94a3b8;
-  --border:#1e293b;
-  --shadow:0 2px 6px rgba(0,0,0,0.45);
-  --shadow-lg:0 16px 38px rgba(0,0,0,0.6)
+  --bg:#0b1120;                             /* dark mode: সব পেজের background */
+  --surface:#111827;                        /* dark mode: কার্ড/বক্সের background */
+  --primary:#3b82f6;                        /* dark mode: নীল accent */
+  --primary-hover:#60a5fa;                  /* dark mode: নীল hover */
+  --primary-soft:rgba(59,130,246,0.18);     /* dark mode: হালকা নীল */
+  --text:#f1f5f9;                           /* dark mode: মূল লেখা */
+  --muted:#94a3b8;                          /* dark mode: ম্লান লেখা */
+  --border:#1e293b;                         /* dark mode: বর্ডার */
+  --shadow:0 2px 6px rgba(0,0,0,0.45);      /* dark mode: ছোট ছায়া */
+  --shadow-lg:0 16px 38px rgba(0,0,0,0.6)   /* dark mode: বড় ছায়া */
 }
 
 [data-theme="dark"] /* Top navigation bar that stays visible while scrolling */
