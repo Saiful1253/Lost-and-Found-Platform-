@@ -1,0 +1,48 @@
+/* dashboard.css (split from app.css) */
+/* Dashboard summary cards (counts/stats) */
+.stat-grid {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(165px,1fr));
+  gap:1rem;
+  margin-bottom:1.5rem
+}
+
+.stat-card {
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:var(--radius);
+  padding:1.1rem 1.2rem;
+  box-shadow:var(--shadow)
+}
+
+.stat-label {
+  font-size:0.78rem;
+  text-transform:uppercase;
+  letter-spacing:0.05em;
+  color:var(--muted)
+}
+
+.stat-value {
+  font-size:1.9rem;
+  font-weight:700;
+  margin-top:0.15rem;
+  line-height:1.1
+}
+
+/* Recent items/activity list rows */
+.recent-row {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:1rem;
+  padding:0.8rem 0;
+  border-bottom:1px solid var(--border)
+}
+
+.recent-row:last-child {
+  border-bottom:none
+}
+
+.recent-row:hover .cell-title {
+  color:var(--primary)
+}
