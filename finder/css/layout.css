@@ -1,0 +1,34 @@
+/* layout.css (split from app.css) */
+/* Main content spacing for pages */
+.page {
+  padding:2rem 0 3rem;
+  flex:1
+}
+
+/* Page heading and right-side action area */
+.page-head {
+  display:flex;
+  justify-content:space-between;
+  align-items:flex-end;
+  gap:1rem;
+  flex-wrap:wrap;
+  margin-bottom:1.5rem
+}
+
+.page-head h1 {
+  font-size:1.6rem;
+  letter-spacing:-0.01em
+}
+
+.page-head p {
+  color:var(--muted);
+  font-size:0.9rem;
+  margin-top:0.25rem
+}
+
+/* Grid layout for item cards */
+.grid {
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(250px,1fr));
+  gap:1.25rem
+}
