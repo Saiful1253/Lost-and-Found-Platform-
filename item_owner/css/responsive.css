@@ -1,0 +1,88 @@
+/* responsive.css (split from app.css) */
+/* Mobile/tablet adjustments (menu, forms, spacing) */
+@media (max-width:900px) {
+  .topbar-inner {
+    position:relative;
+    min-height:60px;
+    gap:0.75rem;
+    padding-top:0.55rem;
+    padding-bottom:0.55rem
+  }
+  .brand-row {
+    width:100%;
+    justify-content:space-between
+  }
+  .nav-toggle {
+    display:inline-flex;
+    margin-left:auto
+  }
+  .nav-panel {
+    position:absolute;
+    top:100%;
+    left:0;
+    right:0;
+    display:none;
+    flex-direction:column;
+    align-items:stretch;
+    gap:0.3rem;
+    background:var(--surface);
+    border-bottom:1px solid var(--border);
+    box-shadow:var(--shadow-lg);
+    padding:0.6rem 1.25rem 1rem;
+    max-height:calc(100dvh - 61px);
+    overflow-y:auto;
+    -webkit-overflow-scrolling:touch
+  }
+  .nav-open .nav-panel {
+    display:flex
+  }
+  body.nav-locked {
+    overflow:hidden
+  }
+  .main-nav {
+    flex-direction:column;
+    align-items:stretch;
+    gap:2px;
+    margin-right:0;
+    flex-wrap:nowrap
+  }
+  .main-nav a {
+    padding:0.72rem 0.75rem;
+    font-size:0.95rem;
+    white-space:nowrap
+  }
+  .nav-actions {
+    flex-direction:column;
+    align-items:stretch;
+    gap:0.55rem;
+    margin-left:0;
+    margin-top:0.5rem;
+    padding-top:0.8rem;
+    border-top:1px solid var(--border)
+  }
+  .nav-actions .btn {
+    width:100%
+  }
+  .location-share-control {
+    max-width:none;
+    align-items:stretch
+  }
+  .location-share-control span {
+    font-size:0.72rem
+  }
+  .nav-user,.nav-icon {
+    justify-content:center
+  }
+  .nav-user-name {
+    max-width:none
+  }
+  .form-grid {
+    grid-template-columns:1fr
+  }
+  .hero {
+    padding:1.5rem 0 1.25rem
+  }
+  .page {
+    padding:1.5rem 0 2.5rem
+  }
+}
