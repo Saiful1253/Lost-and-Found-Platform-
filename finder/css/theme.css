@@ -1,0 +1,155 @@
+/* theme.css (split from app.css) */
+/* Dark/light mode button in navbar */
+.theme-toggle {
+  width:36px;
+  height:36px;
+  border-radius:10px;
+  border:1px solid var(--border);
+  background:var(--surface);
+  color:var(--text);
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  cursor:pointer;
+  flex-shrink:0;
+  transition:background 0.15s ease,border-color 0.15s ease,transform 0.15s ease
+}
+
+.theme-toggle:hover {
+  background:#f1f5f9;
+  transform:translateY(-1px)
+}
+
+/* Dark mode color values */
+[data-theme="dark"] {
+  color-scheme:dark;
+  --bg:#0b1120;
+  --surface:#111827;
+  --primary:#3b82f6;
+  --primary-hover:#60a5fa;
+  --primary-soft:rgba(59,130,246,0.18);
+  --text:#f1f5f9;
+  --muted:#94a3b8;
+  --border:#1e293b;
+  --shadow:0 2px 6px rgba(0,0,0,0.45);
+  --shadow-lg:0 16px 38px rgba(0,0,0,0.6)
+}
+
+[data-theme="dark"] /* Top navigation bar that stays visible while scrolling */
+.topbar {
+  background:rgba(17,24,39,0.92)
+}
+
+[data-theme="dark"] .main-nav /* Default look for links and images */
+a {
+  color:#cbd5e1
+}
+
+[data-theme="dark"] .main-nav a:hover,[data-theme="dark"] .nav-toggle:hover,[data-theme="dark"] .btn-ghost:hover,[data-theme="dark"] .nav-icon:hover,[data-theme="dark"] .nav-user:hover,[data-theme="dark"] .theme-toggle:hover {
+  background:#1e293b;
+  color:var(--text)
+}
+
+[data-theme="dark"] .btn-ghost {
+  color:#cbd5e1
+}
+
+[data-theme="dark"] .btn-outline {
+  background:#111827;
+  color:var(--text);
+  border-color:#334155
+}
+
+[data-theme="dark"] .btn-outline:hover {
+  background:#1e293b;
+  border-color:#475569
+}
+
+[data-theme="dark"] /* Top banner/intro section on catalog page */
+.hero {
+  background:linear-gradient(135deg,#0f172a 0%,#111827 55%,#0c192c 100%)
+}
+
+[data-theme="dark"] .hero p {
+  color:#94a3b8
+}
+
+[data-theme="dark"] .search-bar input,[data-theme="dark"] .search-bar select,[data-theme="dark"] .form-group input,[data-theme="dark"] .form-group select,[data-theme="dark"] .form-group textarea,[data-theme="dark"] .chat-compose textare/* Default look for links and images */
+a {
+  background:#0f172a;
+  color:var(--text);
+  border-color:#334155
+}
+
+[data-theme="dark"] .chat-thread,[data-theme="dark"] .msg-bubble {
+  background:#0f172a;
+  color:var(--text);
+  border-color:#334155
+}
+
+[data-theme="dark"] .chat-thread:hover,[data-theme="dark"] .chat-thread.active {
+  background:#172554;
+  border-color:#3b82f6
+}
+
+[data-theme="dark"] .chat-thread-preview,[data-theme="dark"] .msg-met/* Default look for links and images */
+a {
+  color:#cbd5e1
+}
+
+[data-theme="dark"] /* Scrollable message history area */
+.chat-messages {
+  background:#0b1120
+}
+
+[data-theme="dark"] .msg-row.mine .msg-bubble {
+  background:#172554;
+  border-color:#3b82f6
+}
+
+[data-theme="dark"] .chat-compose textarea::placeholder {
+  color:#94a3b8;
+  opacity:1
+}
+
+[data-theme="dark"] th {
+  background:#0f172a
+}
+
+[data-theme="dark"] /* Page footer */
+.footer {
+  background:#111827
+}
+
+[data-theme="dark"] .detail-location,[data-theme="dark"] .action-panel,[data-theme="dark"] .claim-row,[data-theme="dark"] .proof-item,[data-theme="dark"] /* Single notification card */
+.notice {
+  background:#0f172a
+}
+
+[data-theme="dark"] .claim-row:hover,[data-theme="dark"] .claim-row-active,[data-theme="dark"] .notice-unread {
+  background:#172554;
+  border-color:#2563eb
+}
+
+[data-theme="dark"] /* Holds menu links and right-side actions; also used for mobile menu */
+.nav-panel {
+  background:#111827
+}
+@media (max-width:900px) {
+  [data-theme="dark"] /* Holds menu links and right-side actions; also used for mobile menu */
+.nav-panel {
+    background:#111827
+  }
+}
+
+.hero>.container,main>.section,main>.page,.grid,.items-grid,.search-bar,.card,.skeleton,.btn,/* Page footer */
+.footer {
+  position:relative;
+  z-index:2
+}
+
+[data-theme="dark"] /* Gray loading placeholders while data is loading */
+.skeleton {
+  background:linear-gradient(90deg,#111827 25%,#1e293b 37%,#111827 63%);
+  background-size:400% 100%
+}
