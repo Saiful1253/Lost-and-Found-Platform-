@@ -1,0 +1,16 @@
+/* map.css (split from app.css) */
+/* Map box used for picking or showing location */
+.map-box {
+  height:320px;
+  border-radius:10px;
+  border:1px solid var(--border);
+  background:#e2e8f0;
+  margin-top:0.35rem;
+  z-index:0
+}
+
+.coord-line {
+  font-size:0.78rem;
+  color:var(--muted);
+  margin-top:0.4rem
+}
