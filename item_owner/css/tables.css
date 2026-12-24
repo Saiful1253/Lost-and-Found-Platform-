@@ -1,0 +1,60 @@
+/* tables.css (split from app.css) */
+/* Scrollable wrapper for tables */
+.table-wrap {
+  overflow-x:auto;
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:var(--radius);
+  box-shadow:var(--shadow)
+}
+
+/* Basic table row/column styling */
+table {
+  width:100%;
+  border-collapse:collapse;
+  font-size:0.9rem
+}
+
+th,td {
+  text-align:left;
+  padding:0.8rem 0.95rem;
+  border-bottom:1px solid var(--border);
+  vertical-align:middle
+}
+
+th {
+  font-size:0.76rem;
+  text-transform:uppercase;
+  letter-spacing:0.04em;
+  color:var(--muted);
+  background:#f8fafc;
+  white-space:nowrap
+}
+
+tr:last-child td {
+  border-bottom:none
+}
+
+.cell-title {
+  font-weight:600
+}
+
+.cell-sub {
+  font-size:0.78rem;
+  color:var(--muted);
+  margin-top:0.15rem
+}
+
+.thumb {
+  width:52px;
+  height:52px;
+  border-radius:8px;
+  object-fit:cover;
+  background:#e8edf5
+}
+
+.row-actions {
+  display:flex;
+  gap:0.35rem;
+  flex-wrap:wrap
+}
