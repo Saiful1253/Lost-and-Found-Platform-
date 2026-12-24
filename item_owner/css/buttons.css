@@ -1,0 +1,71 @@
+/* buttons.css (split from app.css) */
+/* Common button styles used across pages */
+.btn {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:0.4rem;
+  padding:0.65rem 1.15rem;
+  border:1px solid transparent;
+  border-radius:9px;
+  font-size:0.92rem;
+  font-weight:600;
+  cursor:pointer;
+  transition:background 0.15s,border-color 0.15s,opacity 0.15s;
+  white-space:nowrap;
+  font-family:inherit
+}
+
+.btn-primary {
+  background:var(--primary);
+  color:#fff
+}
+
+.btn-primary:hover {
+  background:var(--primary-hover)
+}
+
+.btn-outline {
+  background:transparent;
+  border-color:var(--border);
+  color:var(--text)
+}
+
+.btn-outline:hover {
+  border-color:#cbd5e1;
+  background:#fff
+}
+
+.btn-ghost {
+  background:transparent;
+  color:#475569
+}
+
+.btn-ghost:hover {
+  background:#f1f5f9
+}
+
+.btn-danger {
+  background:var(--danger);
+  color:#fff
+}
+
+.btn-success {
+  background:var(--success);
+  color:#fff
+}
+
+.btn-sm {
+  padding:0.4rem 0.7rem;
+  font-size:0.8rem;
+  border-radius:7px
+}
+
+.btn-block {
+  width:100%
+}
+
+.btn:disabled {
+  opacity:0.55;
+  cursor:not-allowed
+}
