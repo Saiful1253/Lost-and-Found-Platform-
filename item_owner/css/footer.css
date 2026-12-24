@@ -1,0 +1,16 @@
+/* footer.css (split from app.css) */
+/* Page footer */
+.footer {
+  border-top:1px solid var(--border);
+  background:#fff;
+  padding:1.5rem 0;
+  color:var(--muted);
+  font-size:0.85rem
+}
+
+.footer .container {
+  display:flex;
+  justify-content:space-between;
+  gap:1rem;
+  flex-wrap:wrap
+}
