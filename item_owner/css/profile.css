@@ -1,0 +1,49 @@
+/* profile.css (split from app.css) */
+/* Profile page: avatar side and form side */
+.profile-grid {
+  display:grid;
+  grid-template-columns:300px minmax(0,1fr);
+  gap:1.5rem;
+  align-items:start
+}
+
+.avatar-lg {
+  width:96px;
+  height:96px;
+  font-size:1.8rem
+}
+
+.file-input {
+  font-size:0.85rem
+}
+
+.thumb {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  color:#94a3b8
+}
+
+@media (max-width:900px) {
+  .detail-grid,.profile-grid {
+    grid-template-columns:1fr
+  }
+  .claims-layout {
+    grid-template-columns:1fr
+  }
+}
+
+@media (max-width:560px) {
+  .claims-layout {
+    gap:1rem
+  }
+  .claims-layout>div>.card,#claimDetailCard {
+    padding:1rem
+  }
+  .claim-facts>div {
+    flex:1 1 130px
+  }
+  .proof-list {
+    grid-template-columns:repeat(auto-fill,minmax(135px,1fr))
+  }
+}
