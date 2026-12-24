@@ -1,0 +1,42 @@
+/* shortcuts.css (split from app.css) */
+/* Shortcut cards on dashboard */
+.quick-links {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+  gap:1rem;
+  margin-top:1.25rem
+}
+
+.quick-link {
+  display:block;
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:var(--radius);
+  padding:1rem 1.1rem;
+  box-shadow:var(--shadow);
+  transition:transform .16s,box-shadow .16s,border-color .16s
+}
+
+.quick-link:hover {
+  transform:translateY(-2px);
+  box-shadow:var(--shadow-lg);
+  border-color:#bfdbfe
+}
+
+.quick-link strong {
+  display:block;
+  font-size:.95rem;
+  margin-bottom:.25rem;
+  color:var(--text)
+}
+
+.quick-link span {
+  display:block;
+  font-size:.8rem;
+  color:var(--muted);
+  line-height:1.45
+}
+
+.stat-value {
+  font-variant-numeric:tabular-nums
+}
