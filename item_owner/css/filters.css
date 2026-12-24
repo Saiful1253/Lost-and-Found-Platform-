@@ -1,0 +1,144 @@
+/* filters.css (split from app.css) */
+/* Filter inputs on browse/catalog page */
+.catalog-filters {
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:0.75rem;
+  align-items:end
+}
+
+.catalog-filters .filter-field {
+  display:flex;
+  flex-direction:column;
+  gap:0.3rem;
+  min-width:0
+}
+
+.catalog-filters .filter-field label {
+  font-size:0.72rem;
+  font-weight:700;
+  letter-spacing:0.05em;
+  text-transform:uppercase;
+  color:var(--muted)
+}
+
+.catalog-filters input,.catalog-filters select {
+  width:100%;
+  min-width:0;
+  flex:none
+}
+
+.catalog-filters .filter-grow {
+  grid-column:span 2
+}
+
+.catalog-filters .filter-actions {
+  display:flex;
+  gap:0.5rem;
+  flex-wrap:nowrap;
+  align-items:center
+}
+
+.catalog-filters .filter-actions .btn {
+  padding:0.65rem 0.9rem;
+  white-space:nowrap;
+  flex:1;
+  justify-content:center
+}
+
+/* Small note line for status/help text */
+.state-note {
+  display:flex;
+  align-items:flex-start;
+  gap:0.5rem;
+  flex-wrap:wrap;
+  font-size:0.82rem;
+  color:var(--muted);
+  margin-top:0.75rem;
+  line-height:1.5
+}
+
+.state-note strong {
+  color:var(--text)
+}
+
+.state-note .pill {
+  flex-shrink:0
+}
+
+/* Shows coordinates/link text */
+.coords-line {
+  font-size:0.8rem;
+  color:var(--muted);
+  margin-top:0.35rem
+}
+
+.coords-line a {
+  color:var(--primary);
+  font-weight:600
+}
+
+/* Clear focus outline for keyboard users */
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,[role="button"]:focus-visible {
+  outline:2px solid var(--primary);
+  outline-offset:2px
+}
+
+@media (max-width:900px) {
+  .catalog-filters {
+    grid-template-columns:repeat(2,minmax(0,1fr))
+  }
+  .catalog-filters .filter-actions {
+    grid-column:1 / -1
+  }
+}
+
+@media (max-width:560px) {
+  .catalog-filters {
+    grid-template-columns:1fr
+  }
+  .catalog-filters .filter-grow {
+    grid-column:auto
+  }
+  .catalog-filters .filter-actions {
+    flex-direction:column
+  }
+  .catalog-filters .filter-actions .btn {
+    width:100%
+  }
+}
+
+.nav-icon {
+  position:relative
+}
+
+/* Red unread count badge on notification/chat icon */
+.nav-badge {
+  position:absolute;
+  top:-2px;
+  right:-2px;
+  min-width:18px;
+  height:18px;
+  padding:0 4px;
+  border-radius:999px;
+  background:var(--danger);
+  color:#fff;
+  font-size:0.65rem;
+  font-weight:700;
+  line-height:18px;
+  text-align:center;
+  border:2px solid #fff
+}
+
+/* Hidden text only for screen readers */
+.sr-only {
+  position:absolute !important;
+  width:1px;
+  height:1px;
+  padding:0;
+  margin:-1px;
+  overflow:hidden;
+  clip:rect(0,0,1px,1px);
+  white-space:nowrap;
+  border:0
+}
