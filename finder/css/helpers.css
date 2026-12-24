@@ -1,0 +1,35 @@
+/* helpers.css (split from app.css) */
+/* Small helper classes (muted text, spacing, etc.) */
+.muted {
+  color:var(--muted)
+}
+
+.small {
+  font-size:0.8rem
+}
+
+.mt-1 {
+  margin-top:0.75rem
+}
+
+.mt-2 {
+  margin-top:1.5rem
+}
+
+/* Simple flex row helper classes */
+.flex-between {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:1rem;
+  flex-wrap:wrap
+}
+
+.spacer {
+  flex:1
+}
+
+/* Used to hide elements */
+.hidden {
+  display:none !important
+}
