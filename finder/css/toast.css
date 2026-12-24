@@ -1,0 +1,16 @@
+/* toast.css (split from app.css) */
+/* Small popup message at bottom-right */
+.toast {
+  position:fixed;
+  bottom:1.5rem;
+  right:1.5rem;
+  background:#0f172a;
+  color:#fff;
+  padding:0.8rem 1.2rem;
+  border-radius:9px;
+  font-size:0.9rem;
+  box-shadow:var(--shadow-lg);
+  display:none;
+  z-index:200;
+  max-width:420px
+}
