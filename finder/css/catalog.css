@@ -1,17 +1,17 @@
 /* catalog.css (split from app.css) */
 /* Browse/catalog landing page special dark design */
 .catalog-page {
-  --bg:#0b1120;
-  --surface:#111a2e;
-  --primary:#2583ff;
-  --primary-hover:#60a5fa;
-  --primary-soft:#172554;
-  --text:#eef2ff;
-  --muted:#a7b3ca;
-  --border:#22304a;
-  background:var(--bg);
-  color:var(--text);
-  color-scheme:dark
+  --bg:#0b1120;              /* পুরো ক্যাটালগ পেজের background রং */
+  --surface:#111a2e;         /* কার্ড/বক্সের background রং */
+  --primary:#2583ff;         /* নীল accent: বাটন, লিংক, অ্যাকটিভ */
+  --primary-hover:#60a5fa;   /* নীল বাটনের hover রং */
+  --primary-soft:#172554;    /* হালকা নীল background (badge/soft) */
+  --text:#eef2ff;            /* মূল লেখার রং */
+  --muted:#a7b3ca;           /* সেকেন্ডারি/ম্লান লেখা */
+  --border:#22304a;          /* বর্ডারের রং */
+  background:var(--bg);      /* pura page bg = --bg */
+  color:var(--text);         /* pura page text = --text */
+  color-scheme:dark          /* native input/scrollbar dark থাকে */
 }
 
 .catalog-page /* Keeps page content centered with a max width */
@@ -21,8 +21,8 @@
 
 .catalog-page /* Top navigation bar that stays visible while scrolling */
 .topbar {
-  background:rgba(10,17,33,0.96);
-  border-color:#1d2940
+  background:rgba(10,17,33,0.96); /* navbar background (dark) */
+  border-color:#1d2940            /* navbar নিচের বর্ডার */
 }
 
 .catalog-page .topbar-inner {
@@ -102,8 +102,8 @@ a {
   overflow:hidden;
   min-height:230px;
   padding:1.65rem 0 1.2rem;
-  border-bottom:1px solid #1d2940;
-  background:radial-gradient(ellipse at 75% 65%,rgba(35,75,190,0.32),transparent 38%),linear-gradient(108deg,#0b1120 10%,#101a32 58%,#111b3c 100%)
+  border-bottom:1px solid #1d2940; /* hero নিচের বর্ডার */
+  background:radial-gradient(ellipse at 75% 65%,rgba(35,75,190,0.32),transparent 38%),linear-gradient(108deg,#0b1120 10%,#101a32 58%,#111b3c 100%) /* উপরের বড় নীল ব্যানারের গ্রেডিয়েন্ট */
 }
 
 .catalog-page .catalog-hero /* Keeps page content centered with a max width */
@@ -122,19 +122,19 @@ a {
 }
 
 .catalog-hero h1 {
-  color:#f5f7ff;
+  color:#f5f7ff; /* hero-এর "Found something?" লেখার রং */
   font-size:clamp(2rem,3.2vw,2.65rem);
   line-height:1.08;
   letter-spacing:-0.035em
 }
 
 .catalog-hero h1 span {
-  color:#7ab2ff
+  color:#7ab2ff /* hero-এর নীল "Help it find its way home." লাইন */
 }
 
 .catalog-hero p {
   margin-top:0.85rem;
-  color:#b7c2d8;
+  color:#b7c2d8; /* hero-এর নিচের প্যারা লেখার রং */
   font-size:0.94rem;
   line-height:1.45
 }
@@ -146,10 +146,10 @@ a {
   gap:0.5rem;
   margin-top:0.8rem;
   padding:0.38rem 0.68rem;
-  border:1px solid #263967;
+  border:1px solid #263967;      /* "trusted community" ব্যাজের বর্ডার */
   border-radius:999px;
-  background:rgba(18,30,59,0.84);
-  color:#d9e3fa;
+  background:rgba(18,30,59,0.84); /* ব্যাজের background */
+  color:#d9e3fa;                  /* ব্যাজের লেখার রং */
   font-size:0.72rem
 }
 
@@ -160,8 +160,8 @@ a {
   width:17px;
   height:17px;
   border-radius:5px;
-  background:#16c99a;
-  color:#062c35;
+  background:#16c99a; /* ব্যাজের সবুজ টিক রং */
+  color:#062c35;      /* টিকের ভেতরের আইকন রং */
   font-weight:800
 }
 
@@ -177,8 +177,8 @@ a {
 /* Filter section below hero on catalog page */
 .catalog-page .catalog-filter-band {
   padding:0.8rem 0;
-  background:#0e172a;
-  border-bottom:1px solid #1d2940
+  background:#0e172a;            /* ফিল্টার বারের background */
+  border-bottom:1px solid #1d2940 /* ফিল্টার বারের নিচের বর্ডার */
 }
 
 .catalog-page /* Filter inputs on browse/catalog page */
@@ -197,7 +197,7 @@ a {
 }
 
 .catalog-page .catalog-filters .filter-field label {
-  color:#aebbd2;
+  color:#aebbd2; /* ফিল্টারের উপরের ছোট লেবেল (SEARCH, CATEGORY...) */
   font-size:0.67rem;
   font-weight:700;
   letter-spacing:0.035em;
@@ -213,21 +213,21 @@ a {
   min-width:0;
   height:38px;
   padding:0.45rem 0.65rem;
-  border:1px solid #263550;
+  border:1px solid #263550; /* ফিল্টার ইনপুট/সিলেক্টের বর্ডার */
   border-radius:9px;
   outline:none;
-  background:#101a30;
-  color:#e8edfa;
+  background:#101a30;        /* ফিল্টার ইনপুটের background */
+  color:#e8edfa;             /* ফিল্টার ইনপুটের লেখা */
   font-size:0.78rem
 }
 
 .catalog-page .catalog-filters input::placeholder {
-  color:#8593ad
+  color:#8593ad /* ইনপুটের ভেতরের প্লেসহোল্ডার লেখা */
 }
 
 .catalog-page .catalog-filters input:focus,.catalog-page .catalog-filters select:focus {
-  border-color:#318bff;
-  box-shadow:0 0 0 2px rgba(49,139,255,0.2)
+  border-color:#318bff; /* ক্লিক করলে ইনপুটের বর্ডার রং */
+  box-shadow:0 0 0 2px rgba(49,139,255,0.2) /* ক্লিক করলে চারপাশের গ্লো */
 }
 
 .catalog-page .catalog-filters input[type="date"]::-webkit-calendar-picker-indicator {
@@ -274,21 +274,21 @@ a {
 
 /* Small catalog page labels/links/icons */
 .catalog-cube {
-  color:#6f91ff;
+  color:#6f91ff; /* "Found Items" লেখার পাশের নীল ডায়মন্ড আইকন */
   font-size:1.3rem;
   margin-right:0.32rem
 }
 
 .catalog-signin-link {
   padding:0.4rem 0.8rem;
-  border:1px solid #384e7c;
+  border:1px solid #384e7c; /* "Sign up to post found item" বাটনের বর্ডার */
   border-radius:999px;
-  color:#e0e9ff;
+  color:#e0e9ff;            /* "Sign up to post found item" বাটনের লেখা */
   font-size:0.75rem
 }
 
 .catalog-signin-link:hover {
-  background:#172752
+  background:#172752 /* hover করলে বাটনের background */
 }
 
 .catalog-page-actions {
@@ -304,10 +304,10 @@ a {
   align-items:center;
   justify-content:center;
   padding:0.4rem 0.8rem;
-  border:1px solid #3577d4;
+  border:1px solid #3577d4; /* "Item owner catalog" বাটনের বর্ডার */
   border-radius:999px;
-  background:#15366d;
-  color:#e5eeff;
+  background:#15366d;       /* "Item owner catalog" বাটনের background */
+  color:#e5eeff;            /* "Item owner catalog" বাটনের লেখা */
   font-size:0.75rem;
   font-weight:600;
   white-space:nowrap
@@ -326,15 +326,15 @@ a {
 .catalog-page /* Single found-item card design */
 .product-card {
   min-width:0;
-  border:1px solid #263550;
+  border:1px solid #263550;                   /* আইটেম কার্ডের বর্ডার */
   border-radius:14px;
-  background:#111a2e;
-  box-shadow:0 5px 16px rgba(0,0,0,0.16)
+  background:#111a2e;                         /* আইটেম কার্ডের background */
+  box-shadow:0 5px 16px rgba(0,0,0,0.16)      /* কার্ডের ছায়া */
 }
 
 .catalog-page .product-card:hover {
-  border-color:#405b91;
-  box-shadow:0 10px 24px rgba(0,0,0,0.25)
+  border-color:#405b91;                       /* মাউস নিলে কার্ডের বর্ডার রং */
+  box-shadow:0 10px 24px rgba(0,0,0,0.25)     /* মাউস নিলে কার্ডের ছায়া */
 }
 
 .catalog-page .product-medi/* Default look for links and images */
@@ -358,15 +358,15 @@ a {
   right:0.55rem;
   padding:0.22rem 0.55rem;
   border-radius:999px;
-  background:#119d60;
-  color:#fff;
+  background:#119d60; /* স্ট্যাটাস ব্যাজের background (সবুজ) */
+  color:#fff;         /* স্ট্যাটাস ব্যাজের লেখা */
   font-size:0.67rem;
   font-weight:700;
   box-shadow:0 2px 6px rgba(0,0,0,0.25)
 }
 
 .catalog-status.pill-warn {
-  background:#2563eb
+  background:#2563eb /* warning/claim স্ট্যাটাস ব্যাজের নীল রং */
 }
 
 .catalog-page .product-/* Basic page layout: background, text color, and full-height column layout */
@@ -384,7 +384,7 @@ body {
 a {
   display:grid;
   gap:0.18rem;
-  color:#aab6cc;
+  color:#aab6cc; /* কার্ডের category/date/location লেখার রং */
   font-size:0.72rem
 }
 
@@ -395,7 +395,7 @@ a {
 }
 
 .catalog-item-meta span span {
-  color:#9aa8ff;
+  color:#9aa8ff; /* কার্ডের হাইলাইট করা অংশ (জোর দেওয়া লেখা) */
   font-weight:700
 }
 
@@ -407,9 +407,9 @@ a {
   gap:0.4rem;
   min-height:29px;
   margin-top:0.12rem;
-  border:1px solid #394d77;
+  border:1px solid #394d77; /* "View details" বাটনের বর্ডার */
   border-radius:999px;
-  color:#e0e7f7;
+  color:#e0e7f7;            /* "View details" বাটনের লেখা */
   font-size:0.71rem;
   font-weight:600
 }
@@ -420,8 +420,8 @@ a {
 
 .catalog-page .product-card:hover /* "View details" button area on card */
 .catalog-view-details {
-  background:#172752;
-  border-color:#5b7cc1
+  background:#172752;   /* কার্ডে hover করলে বাটনের background */
+  border-color:#5b7cc1  /* কার্ডে hover করলে বাটনের বর্ডার */
 }
 
 .catalog-page .catalog-view-details .lock-hint {
@@ -443,20 +443,20 @@ a {
 
 .catalog-page /* Page footer */
 .footer {
-  background:#0d1629;
-  border-color:#1d2940
+  background:#0d1629; /* নিচের ফুটারের background */
+  border-color:#1d2940 /* ফুটারের বর্ডার */
 }
 
 [data-theme="light"] /* Browse/catalog landing page special dark design */
 .catalog-page {
-  --bg:#f6f7fb;
-  --surface:#fff;
-  --primary:#2563eb;
-  --primary-hover:#1d4ed8;
-  --primary-soft:#dbeafe;
-  --text:#0f172a;
-  --muted:#64748b;
-  --border:#e2e8f0;
+  --bg:#f6f7fb;              /* light theme: পেজের background */
+  --surface:#fff;            /* light theme: কার্ড/বক্সের background */
+  --primary:#2563eb;         /* light theme: নীল accent */
+  --primary-hover:#1d4ed8;   /* light theme: নীল hover */
+  --primary-soft:#dbeafe;    /* light theme: হালকা নীল */
+  --text:#0f172a;            /* light theme: মূল লেখা */
+  --muted:#64748b;           /* light theme: ম্লান লেখা */
+  --border:#e2e8f0;          /* light theme: বর্ডার */
   color-scheme:light
 }
 
@@ -467,13 +467,13 @@ a {
 }
 
 [data-theme="light"] .catalog-page .catalog-hero {
-  background:radial-gradient(ellipse at 75% 65%,rgba(59,130,246,0.2),transparent 38%),linear-gradient(108deg,#0b1120 10%,#101a32 58%,#111b3c 100%)
+  background:radial-gradient(ellipse at 75% 65%,rgba(59,130,246,0.2),transparent 38%),linear-gradient(108deg,#0b1120 10%,#101a32 58%,#111b3c 100%) /* light theme-এও hero গাঢ় নীলই থাকে */
 }
 
 [data-theme="light"] .catalog-page .catalog-filters input,[data-theme="light"] .catalog-page .catalog-filters select {
-  background:#fff;
-  color:#0f172a;
-  border-color:#cbd5e1
+  background:#fff;          /* light theme: ফিল্টার ইনপুটের background */
+  color:#0f172a;            /* light theme: ফিল্টার ইনপুটের লেখা */
+  border-color:#cbd5e1      /* light theme: ফিল্টার ইনপুটের বর্ডার */
 }
 
 [data-theme="light"] .catalog-page .catalog-filters .filter-field label {
@@ -482,8 +482,8 @@ a {
 
 [data-theme="light"] .catalog-page /* Single found-item card design */
 .product-card {
-  background:#fff;
-  border-color:#e2e8f0
+  background:#fff;      /* light theme: আইটেম কার্ডের background */
+  border-color:#e2e8f0  /* light theme: আইটেম কার্ডের বর্ডার */
 }
 
 [data-theme="light"] .catalog-page .catalog-item-met/* Default look for links and images */
