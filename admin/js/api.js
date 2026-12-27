@@ -117,7 +117,7 @@ async function fetchApi(endpoint, options) {
   const method = String((options && options.method) || 'GET').toUpperCase();
   const controller = new AbortController();
   // Bound requests so admin UI never hangs; cached data stays visible on timeout.
-  const timer = setTimeout(() => controller.abort(), method === 'GET' ? 5000 : 15000);
+  const timer = setTimeout(() => controller.abort(), method === 'GET' ? 8000 : 15000);
   try {
     res = await fetch(`${API_BASE}${endpoint}`, { ...options, headers, signal: controller.signal });
   } catch (e) {
