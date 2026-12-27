@@ -117,11 +117,11 @@ async function fetchApi(endpoint, options) {
   const method = String((options && options.method) || 'GET').toUpperCase();
   const controller = new AbortController();
   // Bound requests so admin UI never hangs; cached data stays visible on timeout.
-  const timer = setTimeout(() => controller.abort(), method === 'GET' ? 8000 : 15000);
+  const timer = setTimeout(() => controller.abort(), method === 'GET' ? 20000 : 25000);
   try {
     res = await fetch(`${API_BASE}${endpoint}`, { ...options, headers, signal: controller.signal });
   } catch (e) {
-    if (e.name === 'AbortError') throw new Error(method === 'GET' ? 'Loading is taking longer than expected. Showing saved data if available.' : 'API request timed out. Check backend server.');
+    if (e.name === 'AbortError') throw new Error('Request timed out. Please click Refresh to try again.');
     throw new Error('Cannot connect to API server. Make sure backend is running on http://localhost:5000');
   } finally {
     if (timer) clearTimeout(timer);
@@ -137,22 +137,14 @@ async function fetchApi(endpoint, options) {
   return data;
 }
 
-function refreshAdminPageCache(endpoint, options, key, cachedData) {
+function refreshAdminPageCache(endpoint, options, key) {
   if (adminCacheRefreshes.has(key)) return;
   const refresh = fetchApi(endpoint, options)
     .then((data) => {
-      const changed = JSON.stringify(data) !== JSON.stringify(cachedData);
-      if (changed) {
-        writeAdminPageCache(key, data);
-        emitAdminLiveEvent('ll:data-changed', { keepCacheFresh: true });
-      } else {
-        // Data same: just mark fresh so we don't keep retrying.
-        writeAdminPageCache(key, data);
-      }
+      writeAdminPageCache(key, data);
     })
     .catch((error) => {
       console.warn(`Could not refresh cached Admin data for ${endpoint}:`, error.message);
-      emitAdminLiveEvent('ll:admin-cache-error', { message: error.message, endpoint });
     })
     .finally(() => adminCacheRefreshes.delete(key));
   adminCacheRefreshes.set(key, refresh);
@@ -162,7 +154,7 @@ async function apiRequest(endpoint, options = {}) {
   const cacheKey = method === 'GET' ? adminPageCacheKey(endpoint) : null;
   const cached = cacheKey ? readAdminPageCache(cacheKey) : null;
   if (cached) {
-    if (cached.stale) refreshAdminPageCache(endpoint, options, cacheKey, cached.data);
+    if (cached.stale) refreshAdminPageCache(endpoint, options, cacheKey);
     return cached.data;
   }
 
@@ -177,7 +169,6 @@ async function apiRequest(endpoint, options = {}) {
       const stale = readAdminPageCache(cacheKey);
       if (stale) {
         console.warn('Using stale admin cache after request failure:', error.message);
-        refreshAdminPageCache(endpoint, options, cacheKey, stale.data);
         return stale.data;
       }
     }
