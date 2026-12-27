@@ -52,6 +52,19 @@
             <span class="hint">Do not include private details that only the owner should confirm — you will verify claims.</span>
           </div>
 
+          <div class="form-group full">
+            <label for="postPrivateNote">Private verification detail <span class="muted small">(Admin only — hidden from owners)</span></label>
+            <textarea id="postPrivateNote" maxlength="2000"
+              placeholder="e.g. Model number, serial / IMEI, engraving, or a unique hidden mark only the real owner knows."></textarea>
+            <span class="hint">Never shown to the public or item owners. Only admins see this when verifying ownership claims.</span>
+          </div>
+
+          <div class="form-group full" id="verificationDocField">
+            <label for="postVerificationDoc">Private verification document / photo <span class="muted small">(Admin only, optional — JPG, PNG, WEBP or PDF, max 5 MB)</span></label>
+            <input type="file" id="postVerificationDoc" accept="image/jpeg,image/png,image/webp,application/pdf" class="file-input">
+            <span class="hint">Optional photo or document (e.g. model/serial tag) for admin verification only. Item owners cannot view this.</span>
+          </div>
+
           <div class="form-group full" id="photoField">
             <label for="postPhoto">Photo <span class="muted small">(JPG, PNG or WEBP, max 5 MB)</span></label>
             <input type="file" id="postPhoto" accept="image/jpeg,image/png,image/webp" class="file-input">
