@@ -22,6 +22,7 @@
   var titleEl = document.getElementById('postTitle');
   var categoryEl = document.getElementById('postCategory');
   var descriptionEl = document.getElementById('postDescription');
+  var privateNoteEl = document.getElementById('postPrivateNote');
   var dateEl = document.getElementById('postDate');
   var locationEl = document.getElementById('postLocationText');
   var latEl = document.getElementById('postLat');
@@ -29,6 +30,8 @@
   var photoEl = document.getElementById('postPhoto');
   var photoField = document.getElementById('photoField');
   var photoPreview = document.getElementById('photoPreview');
+  var verificationDocEl = document.getElementById('postVerificationDoc');
+  var verificationDocField = document.getElementById('verificationDocField');
   var errorEl = document.getElementById('postError');
   var submitBtn = document.getElementById('postBtn');
   var headingEl = document.getElementById('postHeading');
@@ -45,6 +48,7 @@
     if (subEl) subEl.textContent = 'Update the details below. You can change the pin on the map.';
     if (submitBtn) submitBtn.textContent = 'Save changes';
     if (photoField) photoField.classList.add('hidden');
+    if (verificationDocField) verificationDocField.classList.add('hidden');
     if (cancelBtn) cancelBtn.classList.remove('hidden');
   } else {
     if (headingEl) headingEl.textContent = panel.itemKind === 'found' ? 'Report a found item' : 'Report a lost item';
@@ -116,6 +120,7 @@
 
       titleEl.value = item.title || '';
       descriptionEl.value = item.description || '';
+      if (privateNoteEl) privateNoteEl.value = item.private_verification_note || '';
       locationEl.value = item.location_text || '';
       if (dateEl) {
         var rawDate = item[panel.dateField];
@@ -144,7 +149,8 @@
       mapId: 'locationMap',
       latInput: 'postLat',
       lngInput: 'postLng',
-      hintId: 'mapHint'
+      hintId: 'mapHint',
+      locationInput: 'postLocationText'
     });
 
     var useBtn = document.getElementById('useMyLocation');
@@ -180,6 +186,22 @@
     });
   }
 
+  if (verificationDocEl) {
+    verificationDocEl.addEventListener('change', function () {
+      var file = verificationDocEl.files && verificationDocEl.files[0];
+      if (!file) return;
+      if (!/^(image\/(jpeg|png|webp)|application\/pdf)$/.test(file.type)) {
+        ui.toast('Verification document must be a JPG, PNG, WEBP or PDF file.', true);
+        verificationDocEl.value = '';
+        return;
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        ui.toast('The verification document must be 5 MB or smaller.', true);
+        verificationDocEl.value = '';
+      }
+    });
+  }
+
   function readPayload() {
     var latitude = latEl && latEl.value ? Number(latEl.value) : null;
     var longitude = lngEl && lngEl.value ? Number(lngEl.value) : null;
@@ -189,6 +211,9 @@
       description: descriptionEl.value.trim(),
       location_text: locationEl.value.trim()
     };
+    if (privateNoteEl) {
+      payload.private_verification_note = privateNoteEl.value.trim();
+    }
     payload[panel.dateField] = dateEl && dateEl.value ? dateEl.value : null;
     payload.latitude = latitude;
     payload.longitude = longitude;
@@ -229,6 +254,9 @@
         });
         if (photoEl && photoEl.files && photoEl.files[0]) {
           formData.append('photo', photoEl.files[0]);
+        }
+        if (verificationDocEl && verificationDocEl.files && verificationDocEl.files[0]) {
+          formData.append('verification_doc', verificationDocEl.files[0]);
         }
         var createRes = await api.apiRequest(apiPath, { method: 'POST', body: formData });
         ui.toast(createRes.message || (Noun + ' published.'));
