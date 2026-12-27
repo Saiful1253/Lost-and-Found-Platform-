@@ -40,6 +40,7 @@
   var cancelBtn = document.getElementById('cancelPostBtn');
   var currentPhoto = document.getElementById('currentPhoto');
   var picker = null;
+  var selectedPhotos = [];
 
   var noun = panel.itemKind === 'found' ? 'found item' : 'lost report';
   var Noun = panel.itemKind === 'found' ? 'Found item' : 'Lost report';
@@ -48,7 +49,7 @@
     if (headingEl) headingEl.textContent = 'Edit ' + noun;
     if (subEl) subEl.textContent = 'Update the details below. You can change the pin on the map.';
     if (submitBtn) submitBtn.textContent = 'Save changes';
-    if (photoField) photoField.classList.add('hidden');
+    if (photoField && panel.itemKind !== 'found') photoField.classList.add('hidden');
     if (verificationDocField) verificationDocField.classList.add('hidden');
     if (cancelBtn) cancelBtn.classList.remove('hidden');
   } else {
@@ -166,44 +167,66 @@
     if (hint && !latEl.value) hint.textContent = 'No pin selected yet. Click the map to drop a pin.';
   }
 
+  function renderSelectedPhotos() {
+    if (photoPreviewGrid) {
+      photoPreviewGrid.innerHTML = '';
+      if (!selectedPhotos.length) {
+        photoPreviewGrid.classList.add('hidden');
+        return;
+      }
+      selectedPhotos.forEach(function (f, index) {
+        var wrap = document.createElement('div');
+        wrap.style.cssText = 'position:relative;display:inline-block;margin-right:0.5rem;margin-bottom:0.5rem;';
+        var img = document.createElement('img');
+        img.src = URL.createObjectURL(f);
+        img.alt = 'Selected photo preview ' + (index + 1);
+        img.style.cssText = 'height:120px;width:120px;object-fit:cover;border-radius:10px;border:1px solid var(--border);display:block;';
+        var removeBtn = document.createElement('button');
+        removeBtn.type = 'button';
+        removeBtn.textContent = '×';
+        removeBtn.setAttribute('aria-label', 'Remove photo ' + (index + 1));
+        removeBtn.style.cssText = 'position:absolute;top:4px;right:4px;width:22px;height:22px;border-radius:50%;border:none;background:rgba(0,0,0,0.75);color:#fff;cursor:pointer;font-size:14px;line-height:22px;padding:0;';
+        removeBtn.addEventListener('click', function () {
+          selectedPhotos.splice(index, 1);
+          renderSelectedPhotos();
+        });
+        wrap.appendChild(img);
+        wrap.appendChild(removeBtn);
+        photoPreviewGrid.appendChild(wrap);
+      });
+      photoPreviewGrid.classList.remove('hidden');
+    } else if (photoPreview) {
+      if (!selectedPhotos.length) {
+        photoPreview.classList.add('hidden');
+        return;
+      }
+      photoPreview.src = URL.createObjectURL(selectedPhotos[0]);
+      photoPreview.classList.remove('hidden');
+    }
+  }
+
   if (photoEl) {
     photoEl.addEventListener('change', function () {
       var files = Array.prototype.slice.call(photoEl.files || []);
-      if (photoPreviewGrid) photoPreviewGrid.innerHTML = '';
-      if (photoPreviewGrid) photoPreviewGrid.classList.add('hidden');
-      if (photoPreview) photoPreview.classList.add('hidden');
+      photoEl.value = '';
       if (!files.length) return;
-      if (files.length > 5) {
-        ui.toast('You can upload up to 5 photos.', true);
-        photoEl.value = '';
+      if (selectedPhotos.length + files.length > 5) {
+        ui.toast('You can upload up to 5 photos total.', true);
         return;
       }
       for (var i = 0; i < files.length; i += 1) {
         var file = files[i];
         if (!/^image\/(jpeg|png|webp)$/.test(file.type)) {
           ui.toast('Please choose JPG, PNG or WEBP images only.', true);
-          photoEl.value = '';
           return;
         }
         if (file.size > 5 * 1024 * 1024) {
           ui.toast('Each photo must be 5 MB or smaller.', true);
-          photoEl.value = '';
           return;
         }
       }
-      if (photoPreviewGrid) {
-        files.forEach(function (f) {
-          var img = document.createElement('img');
-          img.src = URL.createObjectURL(f);
-          img.alt = 'Selected photo preview';
-          img.style.cssText = 'height:120px;width:120px;object-fit:cover;border-radius:10px;border:1px solid var(--border);margin-right:0.5rem;margin-bottom:0.5rem;';
-          photoPreviewGrid.appendChild(img);
-        });
-        photoPreviewGrid.classList.remove('hidden');
-      } else if (photoPreview) {
-        photoPreview.src = URL.createObjectURL(files[0]);
-        photoPreview.classList.remove('hidden');
-      }
+      selectedPhotos = selectedPhotos.concat(files);
+      renderSelectedPhotos();
     });
   }
 
@@ -261,9 +284,21 @@
     var restore = ui.setBusy(submitBtn, isEdit ? 'Saving…' : 'Publishing…');
     try {
       if (isEdit) {
+        var updateBody = payload;
+        if (selectedPhotos.length > 0) {
+          updateBody = new FormData();
+          Object.keys(payload).forEach(function (key) {
+            if (payload[key] !== null && payload[key] !== undefined && payload[key] !== '') {
+              updateBody.append(key, payload[key]);
+            }
+          });
+          selectedPhotos.forEach(function (file) {
+            updateBody.append('photo', file);
+          });
+        }
         var updateRes = await api.apiRequest(apiPath + '/' + editId, {
           method: 'PUT',
-          body: payload
+          body: updateBody
         });
         ui.toast(updateRes.message || (Noun + ' updated.'));
       } else {
@@ -273,11 +308,9 @@
             formData.append(key, payload[key]);
           }
         });
-        if (photoEl && photoEl.files && photoEl.files.length) {
-          Array.prototype.forEach.call(photoEl.files, function (file) {
-            formData.append('photo', file);
-          });
-        }
+        selectedPhotos.forEach(function (file) {
+          formData.append('photo', file);
+        });
         if (verificationDocEl && verificationDocEl.files && verificationDocEl.files[0]) {
           formData.append('verification_doc', verificationDocEl.files[0]);
         }

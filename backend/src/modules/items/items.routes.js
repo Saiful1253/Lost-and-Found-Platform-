@@ -16,7 +16,7 @@ router.post('/found/:id/verification-request', authenticate, authorize('item_own
 router.get('/found/:id/location', authenticate, itemsController.getFoundItemLocation);
 router.get('/found/:id', authenticate, itemsController.getFoundItemById);
 router.post('/found', authenticate, authorize('finder'), upload.foundItemFiles, itemsController.createFoundItem);
-router.put('/found/:id', authenticate, authorize('finder'), itemsController.updateFoundItem);
+router.put('/found/:id', authenticate, authorize('finder'), upload.foundItemFiles, itemsController.updateFoundItem);
 router.delete('/found/:id', authenticate, authorize('finder'), forbidUserListingDelete);
 router.patch('/found/:id/status', authenticate, authorize('finder'), itemsController.updateFoundItemStatus);
 

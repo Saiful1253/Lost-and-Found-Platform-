@@ -313,6 +313,13 @@ th {
 .btn-outline {
   background:transparent;
   border:1px solid var(--border);
+}
+
+.btn:disabled,
+.btn[aria-disabled="true"] {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
   color:var(--text)
 }
 

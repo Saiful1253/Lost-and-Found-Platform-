@@ -22,7 +22,11 @@ async function handleCaseAction(caseType, id, decision, verificationBundle) {
     else if (caseType === 'claim' && verificationBundle) await apiRequest(`/admin/verification-requests/${id}`, {method:'PATCH', body: JSON.stringify({status: decision})});
     else if (caseType === 'claim') await apiRequest(`/claims/${id}/status`, {method:'PATCH', body: JSON.stringify({status: decision==='approved'?'verified':'rejected'})});
     else { showToast(`"${caseType}" has no direct action here.`, true); return; }
-    showToast(`${verificationBundle ? 'Ownership, chat, and location requests' : caseType.replace('_',' ')} #${id} ${decision}`);
+    if (decision === 'payment_requested') {
+      showToast(`bKash payment request sent to item owner for claim #${id}`);
+    } else {
+      showToast(`${verificationBundle ? 'Ownership, chat, and location requests' : caseType.replace('_',' ')} #${id} ${decision}`);
+    }
     await loadPageData();
   } catch(err){ showToast(err.message, true); }
 }
@@ -36,12 +40,17 @@ function renderPending(){
     const viewedProofs = viewedVerificationDocs.get(String(c.id));
     const mustViewProof = c.verification_bundle &&
       (!viewedProofs || viewedProofs.size < Number(c.proof_count));
+    const approveBtn = c.verification_bundle
+      ? (c.payment_status === 'payment_requested'
+        ? '<span class="pill pill-warn">Awaiting bKash payment</span>'
+        : `<button type="button" class="btn btn-sm btn-success" data-case-action data-case-type="${esc(c.case_type)}" data-verification-bundle="true" data-id="${esc(c.id)}" data-decision="payment_requested" ${mustViewProof ? 'aria-disabled="true" data-needs-proof="true" title="Load and review all proof documents first."' : ''}>Verify &amp; Request bKash Payment</button>`)
+      : `<button type="button" class="btn btn-sm btn-success" data-case-action data-case-type="${esc(c.case_type)}" data-verification-bundle="false" data-id="${esc(c.id)}" data-decision="approved">Approve</button>`;
     const actions = actionable
       ? `${c.case_type === 'claim' && c.proof_count > 0
           ? `<button type="button" class="btn btn-sm btn-outline" data-view-claim-proofs data-id="${esc(c.id)}">View ${esc(c.proof_count)} document(s)</button>`
           : ''}
-         <button type="button" class="btn btn-sm btn-success" data-case-action data-case-type="${esc(c.case_type)}" data-verification-bundle="${c.verification_bundle ? 'true' : 'false'}" data-id="${esc(c.id)}" data-decision="approved" ${mustViewProof ? 'disabled title="Load and review all proof documents first."' : ''}>${c.verification_bundle ? 'Approve all' : 'Approve'}</button>
-         <button type="button" class="btn btn-sm btn-danger" data-case-action data-case-type="${esc(c.case_type)}" data-verification-bundle="${c.verification_bundle ? 'true' : 'false'}" data-id="${esc(c.id)}" data-decision="rejected" ${mustViewProof ? 'disabled title="Load and review all proof documents first."' : ''}>${c.verification_bundle ? 'Reject all' : 'Reject'}</button>`
+         ${approveBtn}
+         <button type="button" class="btn btn-sm btn-danger" data-case-action data-case-type="${esc(c.case_type)}" data-verification-bundle="${c.verification_bundle ? 'true' : 'false'}" data-id="${esc(c.id)}" data-decision="rejected" ${mustViewProof ? 'aria-disabled="true" data-needs-proof="true" title="Load and review all proof documents first."' : ''}>${c.verification_bundle ? 'Reject all' : 'Reject'}</button>`
       : '<span class="muted small">Review only</span>';
     return `<tr>
       <td><strong>${c.verification_bundle ? 'Ownership verification' : esc(c.case_type)}</strong></td>
@@ -67,6 +76,10 @@ document.getElementById('pendingTableBody').addEventListener('click', async even
 
   const button = event.target.closest('[data-case-action]');
   if (!button || button.disabled) return;
+  if (button.dataset.needsProof === 'true') {
+    showToast('Click "View document(s)" and load all proof documents first.', true);
+    return;
+  }
 
   const originalText = button.textContent;
   button.disabled = true;

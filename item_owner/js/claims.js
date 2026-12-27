@@ -205,6 +205,20 @@
         '</form>';
     }
 
+    var bkashPanel = '';
+    if (!isFinder && claim.status === 'pending' && claim.payment_status === 'payment_requested') {
+      var payUrl = claim.payment_url || 'https://merchantdemo.sandbox.bka.sh/';
+      var payAmount = 500;
+      bkashPanel =
+        '<div class="alert mt-1">' +
+          '<strong>bKash Payment Required (BDT ' + esc(payAmount) + ')</strong><br>' +
+          'Admin verified your ownership details. Complete bKash Merchant Sandbox payment to finalize verification.' +
+          '<div class="mt-1">' +
+            '<button type="button" class="btn btn-primary btn-sm" id="openBkashClaimBtn" style="background:#E2136E;border-color:#E2136E;">Pay with bKash</button>' +
+          '</div>' +
+        '</div>';
+    }
+
     return '<div class="flex-between">' +
         '<div><h3 class="card-title">' + esc(itemLabel(claim)) + '</h3>' +
         '<p class="card-sub">' + statusPill(claim.status) + '</p></div>' +
@@ -223,10 +237,26 @@
       (claim.review_note ? '<div class="alert">Review note: ' + esc(claim.review_note) + '</div>' : '') +
       '<h4 class="claim-section-title">Proof files</h4>' +
       '<div class="proof-list">' + proofs + '</div>' +
-      uploadPanel + reviewPanel + disputePanel;
+      bkashPanel + uploadPanel + reviewPanel + disputePanel;
   }
 
   function bindDetailForms(claim) {
+    var bkashClaimBtn = document.getElementById('openBkashClaimBtn');
+    if (bkashClaimBtn) {
+      bkashClaimBtn.addEventListener('click', function () {
+        ui.openBkashSandbox({
+          claimId: claim.id,
+          itemTitle: itemLabel(claim),
+          amount: 500,
+          sandboxUrl: claim.payment_url || 'https://merchantdemo.sandbox.bka.sh/',
+          onSuccess: async function () {
+            await loadDetail(claim.id);
+            await load();
+          }
+        });
+      });
+    }
+
     var reviewForm = document.getElementById('reviewForm');
     if (reviewForm) {
       reviewForm.addEventListener('submit', async function (event) {

@@ -3,12 +3,14 @@ const { query, withTransaction } = require('../../config/db');
 const { sendSuccess } = require('../../utils/response');
 const { AppError } = require('../../middlewares/error.middleware');
 const proofUpload = require('../../middlewares/proof-upload.middleware');
+const { requestBkashVerificationPayment } = require('../payments/bkash.service');
 const { getLiveLocations: readLiveLocations } = require('../../realtime/eventHub');
 const { clearAuthCache, invalidateUser } = require('../../middlewares/auth.middleware');
 const { invalidateCategories } = require('../categories/categories.controller');
 const cache = require('../../utils/cache');
 const {
   MAX_VISIBILITY_DAYS,
+  ensureFoundVisibilitySetup,
   getFoundVisibilityDays,
   archiveExpiredFoundItems,
   setFoundVisibilityDays,
@@ -199,6 +201,7 @@ const getSummary = async (req, res, next) => {
  */
 const getPendingCases = async (req, res, next) => {
   try {
+    await ensureFoundVisibilitySetup();
     const sql = `
       SELECT * FROM (
         SELECT
@@ -221,7 +224,8 @@ const getPendingCases = async (req, res, next) => {
           ) AS detail,
           (SELECT COUNT(*)::int FROM claim_proofs cp WHERE cp.claim_id = c.id) AS proof_count,
           c.status = 'pending'
-            AND EXISTS (SELECT 1 FROM claim_proofs cp WHERE cp.claim_id = c.id) AS verification_bundle
+            AND EXISTS (SELECT 1 FROM claim_proofs cp WHERE cp.claim_id = c.id) AS verification_bundle,
+          c.payment_status
         FROM claims c
         JOIN found_items fi ON fi.id = c.found_item_id
         JOIN users u ON u.id = c.claimant_id
@@ -249,7 +253,8 @@ const getPendingCases = async (req, res, next) => {
           finder.email,
           lr.reason,
           0::int AS proof_count,
-          FALSE AS verification_bundle
+          FALSE AS verification_bundle,
+          NULL::varchar AS payment_status
         FROM location_requests lr
         JOIN found_items fi ON fi.id = lr.found_item_id
         JOIN users u ON u.id = lr.requester_id
@@ -280,7 +285,8 @@ const getPendingCases = async (req, res, next) => {
           finder.email,
           cp.review_note,
           0::int AS proof_count,
-          FALSE AS verification_bundle
+          FALSE AS verification_bundle,
+          NULL::varchar AS payment_status
         FROM chat_permissions cp
         JOIN found_items fi ON fi.id = cp.found_item_id
         JOIN users u ON u.id = cp.requested_by
@@ -311,7 +317,8 @@ const getPendingCases = async (req, res, next) => {
           NULL::varchar AS finder_email,
           COALESCE(r.details, r.reason) AS detail,
           0::int AS proof_count,
-          FALSE AS verification_bundle
+          FALSE AS verification_bundle,
+          NULL::varchar AS payment_status
         FROM listing_reports r
         JOIN users u ON u.id = r.reporter_id
         LEFT JOIN found_items fi ON r.target_type = 'found_item' AND fi.id = r.target_id
@@ -335,7 +342,8 @@ const getPendingCases = async (req, res, next) => {
           NULL::varchar,
           COALESCE(mr.details, mr.reason),
           0::int,
-          FALSE
+          FALSE,
+          NULL::varchar
         FROM message_reports mr
         JOIN users u ON u.id = mr.reporter_id
         WHERE mr.status = 'pending'
@@ -357,7 +365,8 @@ const getPendingCases = async (req, res, next) => {
           finder.email,
           d.reason,
           0::int,
-          FALSE
+          FALSE,
+          NULL::varchar
         FROM disputes d
         JOIN users u ON u.id = d.raised_by
         JOIN claims c ON c.id = d.claim_id
@@ -733,6 +742,7 @@ const deleteLostReportAdmin = deleteAdminListing('lost_reports', 'Lost report');
  */
 const getClaimsAdmin = async (req, res, next) => {
   try {
+    await ensureFoundVisibilitySetup();
     const { status, limit = 100, offset = 0, found_item_id } = req.query;
     const params = [];
     let where = 'WHERE 1=1';
@@ -747,6 +757,7 @@ const getClaimsAdmin = async (req, res, next) => {
     const sql = `
       SELECT
         c.id, c.status, c.statement, c.review_note, c.created_at, c.reviewed_at,
+        c.payment_status, c.payment_amount, c.payment_reference, c.payment_url, c.payment_requested_at, c.paid_at,
         (SELECT lr.reason FROM location_requests lr
           WHERE lr.found_item_id = c.found_item_id AND lr.requester_id = c.claimant_id
           ORDER BY lr.created_at DESC LIMIT 1) AS access_request_reason,
@@ -943,14 +954,14 @@ const reviewOwnershipVerification = async (req, res, next) => {
   try {
     const claimId = parsePositiveInteger(req.params.claimId, 'claim id');
     const adminId = req.user.id;
-    const { status, review_note } = req.body;
-    if (!['approved', 'rejected'].includes(status)) {
-      return next(new AppError('Status must be approved or rejected', 400));
+    const { status, review_note, payment_amount } = req.body;
+    if (!['approved', 'rejected', 'payment_requested'].includes(status)) {
+      return next(new AppError('Status must be approved, rejected, or payment_requested', 400));
     }
 
     const result = await withTransaction(async (client) => {
       const claimResult = await client.query(
-        `SELECT c.id, c.claimant_id, c.found_item_id, c.status, fi.finder_id
+        `SELECT c.id, c.claimant_id, c.found_item_id, c.status, c.payment_status, fi.finder_id, fi.title AS item_title
          FROM claims c
          JOIN found_items fi ON fi.id = c.found_item_id
          WHERE c.id = $1
@@ -969,6 +980,14 @@ const reviewOwnershipVerification = async (req, res, next) => {
       );
       if (proofCount.rows[0].count < 1) {
         throw new AppError('Ownership proof is required before Admin review', 409);
+      }
+
+      if (status === 'payment_requested') {
+        return requestBkashVerificationPayment(client, {
+          claim,
+          adminId,
+          reviewNote: review_note
+        });
       }
 
       const claimStatus = status === 'approved' ? 'verified' : 'rejected';

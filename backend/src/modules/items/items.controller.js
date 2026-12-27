@@ -579,9 +579,24 @@ const getFoundItemById = async (req, res, next) => {
            WHERE lr.found_item_id = fi.id AND lr.requester_id = $2
              AND lr.status IN ('rejected', 'expired') AND lr.reviewed_at IS NOT NULL
            ORDER BY lr.created_at DESC LIMIT 1) AS location_request_retry_at,
+         (SELECT c.id FROM claims c
+           WHERE c.found_item_id = fi.id AND c.claimant_id = $2
+           ORDER BY c.created_at DESC LIMIT 1) AS my_claim_id,
          (SELECT c.status::text FROM claims c
            WHERE c.found_item_id = fi.id AND c.claimant_id = $2
            ORDER BY c.created_at DESC LIMIT 1) AS my_claim_status,
+         (SELECT c.payment_status FROM claims c
+           WHERE c.found_item_id = fi.id AND c.claimant_id = $2
+           ORDER BY c.created_at DESC LIMIT 1) AS my_claim_payment_status,
+         (SELECT c.payment_amount FROM claims c
+           WHERE c.found_item_id = fi.id AND c.claimant_id = $2
+           ORDER BY c.created_at DESC LIMIT 1) AS my_claim_payment_amount,
+         (SELECT c.payment_url FROM claims c
+           WHERE c.found_item_id = fi.id AND c.claimant_id = $2
+           ORDER BY c.created_at DESC LIMIT 1) AS my_claim_payment_url,
+         (SELECT c.payment_reference FROM claims c
+           WHERE c.found_item_id = fi.id AND c.claimant_id = $2
+           ORDER BY c.created_at DESC LIMIT 1) AS my_claim_payment_reference,
          (SELECT cp.status::text FROM chat_permissions cp
            WHERE cp.found_item_id = fi.id AND cp.owner_id = $2
            ORDER BY cp.created_at DESC LIMIT 1) AS chat_permission_status,
@@ -769,6 +784,29 @@ const updateFoundItem = async (req, res, next) => {
         id
       ]
     );
+
+    const photoFiles = (req.files && Array.isArray(req.files.photo) && req.files.photo.length)
+      ? req.files.photo
+      : (req.file ? [req.file] : []);
+
+    if (photoFiles.length > 0) {
+      const existingPhotos = await query(
+        'SELECT COUNT(*)::int AS count FROM item_photos WHERE found_item_id = $1',
+        [id]
+      );
+      const existingCount = existingPhotos.rows[0].count;
+      if (existingCount + photoFiles.length > 5) {
+        return next(new AppError(`You can have at most 5 photos per found item (currently ${existingCount})`, 400));
+      }
+      for (let idx = 0; idx < photoFiles.length; idx += 1) {
+        const photoUrl = `/uploads/${photoFiles[idx].filename}`;
+        await query(
+          `INSERT INTO item_photos (found_item_id, photo_url, is_primary)
+           VALUES ($1, $2, $3)`,
+          [id, photoUrl, existingCount === 0 && idx === 0]
+        );
+      }
+    }
 
     return sendSuccess(res, { message: 'Found item updated', data: result.rows[0] });
   } catch (error) {

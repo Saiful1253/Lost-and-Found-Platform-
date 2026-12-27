@@ -13,5 +13,6 @@ router.get('/:id/proofs/:proofId/file', authenticate, claimsController.getClaimP
 router.post('/:id/proofs', authenticate, proofUpload('proof'), claimsController.uploadClaimProof);
 router.patch('/:id/status', authenticate, claimsController.updateClaimStatus);
 router.post('/:id/dispute', authenticate, claimsController.openDispute);
+router.post('/:id/bkash-payment', authenticate, authorize('item_owner'), claimsController.confirmBkashPayment);
 
 module.exports = router;

@@ -4,6 +4,7 @@ const { query } = require('../../config/db');
 const { sendSuccess } = require('../../utils/response');
 const { AppError } = require('../../middlewares/error.middleware');
 const proofUpload = require('../../middlewares/proof-upload.middleware');
+const { confirmBkashPayment } = require('../payments/payments.controller');
 
 const parseId = (value) => {
   if (!/^\d+$/.test(String(value || ''))) return null;
@@ -439,5 +440,6 @@ module.exports = {
   getClaimProofs,
   getClaimProofFile,
   updateClaimStatus,
-  openDispute
+  openDispute,
+  confirmBkashPayment
 };

@@ -44,10 +44,20 @@ function renderClaims(){
     const viewedProofs = viewedVerificationDocs.get(String(c.id));
     const mustViewProof = c.verification_bundle &&
       (!viewedProofs || viewedProofs.size < Number(c.proof_count));
+    const paymentBadge = c.payment_status === 'payment_requested'
+      ? `<div class="muted small mt-1">bKash requested (BDT ${esc(c.payment_amount || 500)})</div>`
+      : c.payment_status === 'paid'
+        ? `<div class="muted small mt-1">bKash paid · ${esc(c.payment_reference || '-')}</div>`
+        : '';
+    const approveBtn = c.verification_bundle
+      ? (c.payment_status === 'payment_requested'
+        ? '<span class="pill pill-warn">Awaiting bKash payment</span>'
+        : `<button type="button" class="btn btn-sm btn-success" data-claim-action data-id="${esc(c.id)}" data-decision="payment_requested" ${mustViewProof ? 'aria-disabled="true" data-needs-proof="true" title="Load and review all proof documents first."' : ''}>Verify &amp; Request bKash Payment</button>`)
+      : `<button type="button" class="btn btn-sm btn-success" data-claim-action data-id="${esc(c.id)}" data-decision="approved">Verify</button>`;
     const actions = (c.status==='pending' || c.status==='disputed')
       ? `${c.proof_count > 0 ? `<button type="button" class="btn btn-sm btn-outline" data-view-claim-proofs data-id="${esc(c.id)}">Documents (${esc(c.proof_count)})</button>` : ''}
-         <button type="button" class="btn btn-sm btn-success" data-claim-action data-id="${esc(c.id)}" data-decision="approved" ${mustViewProof ? 'disabled title="Load and review all proof documents first."' : ''}>${c.verification_bundle ? 'Approve all' : 'Verify'}</button>
-         <button type="button" class="btn btn-sm btn-danger" data-claim-action data-id="${esc(c.id)}" data-decision="rejected" ${mustViewProof ? 'disabled title="Load and review all proof documents first."' : ''}>${c.verification_bundle ? 'Reject all' : 'Reject'}</button>`
+         ${approveBtn}
+         <button type="button" class="btn btn-sm btn-danger" data-claim-action data-id="${esc(c.id)}" data-decision="rejected" ${mustViewProof ? 'aria-disabled="true" data-needs-proof="true" title="Load and review all proof documents first."' : ''}>${c.verification_bundle ? 'Reject all' : 'Reject'}</button>`
       : '<span class="muted small">-</span>';
     return `<tr>
       <td>#${c.id}</td>
@@ -59,7 +69,7 @@ function renderClaims(){
         : detailText(c.statement)}</td>
       <td class="muted claim-statement">${detailText(c.item_verification_note)}${c.item_has_verification_doc ? `<div class="mt-1"><button type="button" class="btn btn-sm btn-outline" data-view-item-verification-doc data-item-id="${esc(c.found_item_id)}">View Doc</button></div>` : ''}</td>
       <td>${c.proof_count}</td>
-      <td>${pill(c.status)}</td>
+      <td>${pill(c.status)}${paymentBadge}</td>
       <td>${fmtDate(c.created_at)}</td>
       <td class="actions-cell">${actions}</td>
     </tr>`;
@@ -81,6 +91,10 @@ document.getElementById('claimsTableBody').addEventListener('click', async event
 
   const button = event.target.closest('[data-claim-action]');
   if (!button || button.disabled) return;
+  if (button.dataset.needsProof === 'true') {
+    showToast('Click "Documents" and load all proof documents first.', true);
+    return;
+  }
 
   const originalText = button.textContent;
   button.disabled = true;

@@ -212,6 +212,34 @@
     var claimState = item.my_claim_status;
     var chatState = item.chat_permission_status;
     var locationState = item.location_request_status;
+    if (claimState === 'pending' && item.my_claim_payment_status === 'payment_requested') {
+      verificationFormOpen = false;
+      requestBtn.classList.add('hidden');
+      requestForm.classList.add('hidden');
+      var payUrl = item.my_claim_payment_url || 'https://merchantdemo.sandbox.bka.sh/';
+      var payAmount = 500;
+      setNote(note, 'pill-warn', 'bKash Payment Required',
+        'Admin verified your details. Complete bKash payment (BDT ' + escape(payAmount) + ') to finalize verification and unlock chat &amp; location.' +
+        '<div class="mt-1">' +
+          '<button type="button" class="btn btn-primary btn-sm" id="openBkashCheckoutBtn" style="background:#E2136E;border-color:#E2136E;">Pay with bKash</button>' +
+        '</div>');
+      var openBkashBtn = document.getElementById('openBkashCheckoutBtn');
+      var launchSandbox = function () {
+        ui.openBkashSandbox({
+          claimId: item.my_claim_id,
+          itemTitle: item.title,
+          amount: payAmount,
+          sandboxUrl: payUrl,
+          onSuccess: function () { return load(); }
+        });
+      };
+      if (openBkashBtn) openBkashBtn.addEventListener('click', launchSandbox);
+      if (location.hash === '#bkash-pay') {
+        history.replaceState(null, '', location.pathname + location.search);
+        launchSandbox();
+      }
+      return;
+    }
     if (claimState === 'pending' || chatState === 'pending' || locationState === 'pending') {
       verificationFormOpen = false;
       requestBtn.classList.add('hidden');

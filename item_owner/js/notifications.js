@@ -35,6 +35,8 @@
         var action = '';
         if (note.type === 'new_message' || note.type === 'chat_permission') {
           action = '<a class="btn btn-ghost btn-sm mt-1" href="chat.html">Open chat</a> ';
+        } else if (note.type === 'claim_verified' && note.related_type === 'found_item' && note.related_id && /bkash/i.test(note.title || '')) {
+          action = '<a class="btn btn-primary btn-sm mt-1" href="item-detail.html?id=' + encodeURIComponent(note.related_id) + '#bkash-pay">Pay with bKash</a> ';
         } else if (note.type === 'claim_submitted' || note.type === 'claim_verified' || note.type === 'claim_rejected' || note.type === 'dispute_opened') {
           action = '<a class="btn btn-ghost btn-sm mt-1" href="claims.html">View claims</a> ';
         } else if (note.type === 'report_update') {
