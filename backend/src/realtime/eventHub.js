@@ -123,6 +123,12 @@ function closeAll() {
   liveLocationSessions.clear();
 }
 
+function clearLiveLocations() {
+  liveLocations.clear();
+  liveLocationSessions.clear();
+  publishToAdmins(liveLocationFrame);
+}
+
 module.exports = {
   subscribe,
   publishDataChanged,
@@ -130,5 +136,6 @@ module.exports = {
   setLiveLocation,
   removeLiveLocation,
   getLiveLocations,
+  clearLiveLocations,
   closeAll
 };
