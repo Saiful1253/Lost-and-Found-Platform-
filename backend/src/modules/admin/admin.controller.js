@@ -767,14 +767,19 @@ const getClaimsAdmin = async (req, res, next) => {
         c.claimant_id, claimant.full_name AS claimant_name, claimant.email AS claimant_email, claimant.phone AS claimant_phone,
         fi.finder_id, finder.full_name AS finder_name, finder.email AS finder_email,
         reviewer.full_name AS reviewed_by_name,
-        (SELECT COUNT(*)::int FROM claim_proofs cp WHERE cp.claim_id = c.id) AS proof_count,
+        COALESCE(cp_agg.proof_count, 0) AS proof_count,
         c.status = 'pending'
-          AND EXISTS (SELECT 1 FROM claim_proofs cp WHERE cp.claim_id = c.id) AS verification_bundle
+          AND COALESCE(cp_agg.proof_count, 0) > 0 AS verification_bundle
       FROM claims c
       JOIN found_items fi ON fi.id = c.found_item_id
       JOIN users claimant ON claimant.id = c.claimant_id
       JOIN users finder ON finder.id = fi.finder_id
       LEFT JOIN users reviewer ON reviewer.id = c.reviewed_by
+      LEFT JOIN (
+        SELECT claim_id, COUNT(*)::int AS proof_count
+        FROM claim_proofs
+        GROUP BY claim_id
+      ) cp_agg ON cp_agg.claim_id = c.id
       ${where}
       ORDER BY c.created_at DESC
       LIMIT $${params.length - 1} OFFSET $${params.length}
