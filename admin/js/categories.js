@@ -43,12 +43,12 @@ if (!requireAdminAuth()) {
     if (!pageRows.length) {
       categoriesBody.innerHTML = `<tr><td colspan="7" class="category-message">${categories.length ? 'No categories match your search.' : 'No categories found.'}</td></tr>`;
     } else {
-      categoriesBody.innerHTML = pageRows.map((category) => {
+      categoriesBody.innerHTML = pageRows.map((category, idx) => {
         const status = category.is_active
           ? '<span class="category-status">Active</span>'
           : '<span class="category-status inactive">Inactive</span>';
         return `<tr>
-          <td>#${esc(category.id)}</td>
+          <td>#${startIndex + idx + 1}</td>
           <td>${renderCategoryIcon(category)}</td>
           <td><span class="category-name">${esc(category.name)}</span></td>
           <td>${esc(category.description || '-')}</td>
