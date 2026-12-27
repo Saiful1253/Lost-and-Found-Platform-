@@ -47,6 +47,7 @@ app.use((req, res, next) => {
       req.user &&
       ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method) &&
       !req.path.startsWith('/api/v1/users/live-location') &&
+      !req.path.startsWith('/api/v1/ai') &&
       res.statusCode >= 200 &&
       res.statusCode < 300
     ) {
