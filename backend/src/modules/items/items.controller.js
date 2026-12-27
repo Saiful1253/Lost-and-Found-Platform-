@@ -3,6 +3,7 @@ const { query, withTransaction } = require('../../config/db');
 const { sendSuccess } = require('../../utils/response');
 const { AppError } = require('../../middlewares/error.middleware');
 const cache = require('../../utils/cache');
+const { ensureFoundVisibilitySetup, archiveExpiredFoundItems } = require('../../utils/foundVisibility');
 
 /**
  * Public catalog sort options. Keys are the only values accepted from the
@@ -59,6 +60,7 @@ const getFoundItems = async (req, res, next) => {
       FROM found_items fi
       LEFT JOIN categories c ON c.id = fi.category_id
       WHERE fi.status IN ('active', 'matched')
+        AND (fi.expires_at IS NULL OR fi.expires_at > now())
     `;
     const params = [];
 
@@ -96,6 +98,7 @@ const getFoundItems = async (req, res, next) => {
 
     const cacheKey = 'items:found:' + [appliedSort,safeLimit,safeOffset,category_id||'',String(search||'').toLowerCase(),String(location||'').toLowerCase(),date_from||'',date_to||''].join(':');
     const payload = await cache.wrap(cacheKey, 15000, async () => {
+      await archiveExpiredFoundItems();
       const result = await query(sql, params);
       const total = result.rowCount ? Number(result.rows[0].total_count) : 0;
       const rows = result.rows.map(({ total_count, ...row }) => row);
@@ -112,23 +115,44 @@ const getFoundItems = async (req, res, next) => {
  */
 const createFoundItem = async (req, res, next) => {
   try {
+    await ensureFoundVisibilitySetup();
     const finder_id = req.user.id;
-    const { category_id, title, description, date_found, location_text, latitude, longitude } = req.body;
+    const {
+      category_id,
+      title,
+      description,
+      private_verification_note,
+      date_found,
+      location_text,
+      latitude,
+      longitude
+    } = req.body;
 
     if (!title) {
       return next(new AppError('Item title is required', 400));
     }
 
+    const photoFile = (req.files && req.files.photo && req.files.photo[0]) || req.file || null;
+    const docFile = (req.files && req.files.verification_doc && req.files.verification_doc[0]) || null;
+    const cleanPrivateNote = private_verification_note ? String(private_verification_note).trim() : '';
+
     const item = await withTransaction(async (client) => {
       const itemRes = await client.query(
-        `INSERT INTO found_items (finder_id, category_id, title, description, date_found, location_text, latitude, longitude)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+        `INSERT INTO found_items (
+           finder_id, category_id, title, description,
+           private_verification_note, private_verification_doc_url, private_verification_doc_type,
+           date_found, location_text, latitude, longitude, visibility_days, expires_at
+         )
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 0, NULL)
          RETURNING *`,
         [
           finder_id,
           category_id || null,
           title.trim(),
           description || null,
+          cleanPrivateNote || null,
+          docFile ? `private:${docFile.filename}` : null,
+          docFile ? docFile.mimetype : null,
           date_found || new Date().toISOString().split('T')[0],
           location_text || null,
           latitude || null,
@@ -138,8 +162,8 @@ const createFoundItem = async (req, res, next) => {
 
       const createdItem = itemRes.rows[0];
 
-      if (req.file) {
-        const photoUrl = `/uploads/${req.file.filename}`;
+      if (photoFile) {
+        const photoUrl = `/uploads/${photoFile.filename}`;
         await client.query(
           `INSERT INTO item_photos (found_item_id, photo_url, is_primary)
            VALUES ($1, $2, TRUE)`,
@@ -371,6 +395,10 @@ const requestOwnershipVerification = async (req, res, next) => {
     await discardProofUpload();
     return next(new AppError('Explain why you need chat and location access', 400));
   }
+  if (!description) {
+    await discardProofUpload();
+    return next(new AppError('Document description is required', 400));
+  }
   if (reason.length > 1000) {
     await discardProofUpload();
     return next(new AppError('Access request reason must be 1000 characters or fewer', 400));
@@ -522,6 +550,7 @@ const parseId = (value) => {
  */
 const getFoundItemById = async (req, res, next) => {
   try {
+    await ensureFoundVisibilitySetup();
     const id = parseId(req.params.id);
     if (!id) {
       return next(new AppError('Invalid item id', 400));
@@ -533,6 +562,8 @@ const getFoundItemById = async (req, res, next) => {
          fi.title, fi.description, fi.date_found, fi.status,
          fi.is_location_public, fi.created_at,
          (fi.finder_id = $2) AS is_own,
+         CASE WHEN fi.finder_id = $2 THEN fi.private_verification_note ELSE NULL END AS private_verification_note,
+         CASE WHEN fi.finder_id = $2 THEN (fi.private_verification_doc_url IS NOT NULL) ELSE FALSE END AS has_private_verification_doc,
          CASE WHEN fi.is_location_public OR fi.finder_id = $2 THEN fi.location_text END AS location_text,
          (SELECT lr.status::text FROM location_requests lr
            WHERE lr.found_item_id = fi.id AND lr.requester_id = $2
@@ -559,7 +590,10 @@ const getFoundItemById = async (req, res, next) => {
        FROM found_items fi
        LEFT JOIN categories c ON c.id = fi.category_id
        WHERE fi.id = $1 AND (fi.status <> 'removed' OR fi.finder_id = $2)
-         AND (fi.status IN ('active', 'matched') OR fi.finder_id = $2)`,
+         AND (
+           (fi.status IN ('active', 'matched') AND (fi.expires_at IS NULL OR fi.expires_at > now()))
+           OR fi.finder_id = $2
+         )`,
       [id, req.user.id]
     );
 
@@ -595,7 +629,10 @@ const getFoundItemLocation = async (req, res, next) => {
               fi.is_location_public, (fi.finder_id = $2) AS is_own
        FROM found_items fi
        WHERE fi.id = $1 AND (fi.status <> 'removed' OR fi.finder_id = $2)
-         AND (fi.status IN ('active', 'matched') OR fi.finder_id = $2)`,
+         AND (
+           (fi.status IN ('active', 'matched') AND (fi.expires_at IS NULL OR fi.expires_at > now()))
+           OR fi.finder_id = $2
+         )`,
       [id, req.user.id]
     );
 
@@ -629,10 +666,12 @@ const getFoundItemLocation = async (req, res, next) => {
  */
 const getFoundItemsMine = async (req, res, next) => {
   try {
+    await ensureFoundVisibilitySetup();
     const finderId = req.user.id;
     const result = await query(
       `SELECT
          fi.*, c.name AS category_name,
+         (fi.private_verification_doc_url IS NOT NULL) AS has_private_verification_doc,
          (SELECT photo_url FROM item_photos
           WHERE found_item_id = fi.id AND is_primary = TRUE LIMIT 1) AS primary_photo_url,
          (SELECT COUNT(*)::int FROM claims cl WHERE cl.found_item_id = fi.id) AS claim_count
@@ -681,7 +720,7 @@ const updateFoundItem = async (req, res, next) => {
       return next(new AppError('A verified claim exists, so this post cannot be edited', 400));
     }
 
-    const { category_id, title, description, date_found, location_text, latitude, longitude } = req.body;
+    const { category_id, title, description, private_verification_note, date_found, location_text, latitude, longitude } = req.body;
     if (!title || !String(title).trim()) {
       return next(new AppError('Item title is required', 400));
     }
@@ -692,22 +731,30 @@ const updateFoundItem = async (req, res, next) => {
       return next(new AppError('Latitude and longitude must be numbers', 400));
     }
 
+    const hasPrivateNote = Object.prototype.hasOwnProperty.call(req.body, 'private_verification_note');
+    const cleanPrivateNote = hasPrivateNote
+      ? (private_verification_note ? String(private_verification_note).trim() : null)
+      : undefined;
+
     const result = await query(
       `UPDATE found_items
        SET category_id = $1,
            title = $2,
            description = $3,
-           date_found = COALESCE($4, date_found),
-           location_text = $5,
-           latitude = $6,
-           longitude = $7,
+           private_verification_note = CASE WHEN $4::boolean THEN $5 ELSE private_verification_note END,
+           date_found = COALESCE($6, date_found),
+           location_text = $7,
+           latitude = $8,
+           longitude = $9,
            updated_at = now()
-       WHERE id = $8
+       WHERE id = $10
        RETURNING *`,
       [
         category_id || null,
         String(title).trim(),
         description || null,
+        hasPrivateNote,
+        cleanPrivateNote === undefined ? null : cleanPrivateNote,
         date_found || null,
         location_text || null,
         lat,
@@ -813,14 +860,17 @@ const updateFoundItemStatus = async (req, res, next) => {
  */
 const getLostReportsMine = async (req, res, next) => {
   try {
+    await ensureFoundVisibilitySetup();
     const ownerId = req.user.id;
     const result = await query(
       `SELECT
          lr.*, c.name AS category_name,
+         mfi.title AS matched_found_item_title,
          (SELECT photo_url FROM item_photos
           WHERE lost_report_id = lr.id AND is_primary = TRUE LIMIT 1) AS primary_photo_url
        FROM lost_reports lr
        LEFT JOIN categories c ON c.id = lr.category_id
+       LEFT JOIN found_items mfi ON mfi.id = lr.matched_found_item_id
        WHERE lr.owner_id = $1
        ORDER BY lr.created_at DESC`,
       [ownerId]
