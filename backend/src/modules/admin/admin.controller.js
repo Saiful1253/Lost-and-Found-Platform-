@@ -1,10 +1,19 @@
-﻿const { query, withTransaction } = require('../../config/db');
+﻿const path = require('path');
+const { query, withTransaction } = require('../../config/db');
 const { sendSuccess } = require('../../utils/response');
 const { AppError } = require('../../middlewares/error.middleware');
+const proofUpload = require('../../middlewares/proof-upload.middleware');
 const { getLiveLocations: readLiveLocations } = require('../../realtime/eventHub');
 const { clearAuthCache, invalidateUser } = require('../../middlewares/auth.middleware');
 const { invalidateCategories } = require('../categories/categories.controller');
 const cache = require('../../utils/cache');
+const {
+  MAX_VISIBILITY_DAYS,
+  getFoundVisibilityDays,
+  archiveExpiredFoundItems,
+  setFoundVisibilityDays,
+  setFoundItemVisibilityDays
+} = require('../../utils/foundVisibility');
 
 const listingStatuses = new Set(['draft', 'active', 'matched', 'returned', 'recovered', 'archived', 'removed']);
 const dateOnlyPattern = /^\d{4}-\d{2}-\d{2}$/;
@@ -466,12 +475,13 @@ const updateUserStatus = async (req, res, next) => {
  */
 const getFoundItemsAdmin = async (req, res, next) => {
   try {
+    await archiveExpiredFoundItems();
     const filters = parseAdminListingFilters(req.query);
     const listingFilters = addAdminListingFilters(
       filters,
       'fi',
       'date_found',
-      ['fi.title', "COALESCE(fi.description, '')", 'u.full_name', 'u.email', "COALESCE(u.phone, '')", "COALESCE(fi.location_text, '')"]
+      ['fi.title', "COALESCE(fi.description, '')", "COALESCE(fi.private_verification_note, '')", 'u.full_name', 'u.email', "COALESCE(u.phone, '')", "COALESCE(fi.location_text, '')"]
     );
     const { params, bind } = listingFilters;
     let where = listingFilters.where;
@@ -501,8 +511,10 @@ const getFoundItemsAdmin = async (req, res, next) => {
     `;
     const sql = `
       SELECT
-        fi.id, fi.title, fi.description, fi.date_found, fi.location_text, fi.latitude, fi.longitude,
-        fi.status, fi.is_location_public, fi.created_at,
+        fi.id, fi.title, fi.description, fi.private_verification_note,
+        (fi.private_verification_doc_url IS NOT NULL) AS has_private_verification_doc,
+        fi.date_found, fi.location_text, fi.latitude, fi.longitude,
+        fi.status, fi.is_location_public, fi.visibility_days, fi.expires_at, fi.created_at,
         fi.finder_id, u.full_name AS finder_name, u.email AS finder_email, u.phone AS finder_phone,
         c.name AS category_name,
         ${claimsCount} AS claims_count,
@@ -582,7 +594,10 @@ const getFoundItemAdminDetails = async (req, res, next) => {
   try {
     const id = parsePositiveInteger(req.params.id, 'found item id');
     const result = await query(
-      `SELECT fi.id, fi.title, fi.description, fi.date_found, fi.location_text, fi.latitude, fi.longitude,
+      `SELECT fi.id, fi.title, fi.description, fi.private_verification_note,
+              (fi.private_verification_doc_url IS NOT NULL) AS has_private_verification_doc,
+              fi.private_verification_doc_type,
+              fi.date_found, fi.location_text, fi.latitude, fi.longitude,
               fi.status, fi.is_location_public, fi.created_at, fi.updated_at,
               fi.finder_id, u.full_name AS finder_name, u.email AS finder_email, u.phone AS finder_phone,
               c.name AS category_name,
@@ -653,10 +668,23 @@ const updateAdminListingStatus = (table, entityName) => async (req, res, next) =
       if (status === 'removed' && ['recovered', 'returned'].includes(currentStatus)) {
         throw new AppError('A recovered or resolved listing cannot be deactivated', 409);
       }
-      const result = await client.query(
-        `UPDATE ${table} SET status = $1, updated_at = now() WHERE id = $2 RETURNING id, status, updated_at`,
-        [status, id]
-      );
+      let result;
+      if (table === 'found_items' && status === 'active') {
+        result = await client.query(
+          `UPDATE found_items
+           SET status = $1,
+               expires_at = CASE WHEN COALESCE(visibility_days, 0) > 0 THEN now() + make_interval(days => visibility_days) ELSE NULL END,
+               updated_at = now()
+           WHERE id = $2
+           RETURNING id, status, visibility_days, expires_at, updated_at`,
+          [status, id]
+        );
+      } else {
+        result = await client.query(
+          `UPDATE ${table} SET status = $1, updated_at = now() WHERE id = $2 RETURNING id, status, updated_at`,
+          [status, id]
+        );
+      }
       return result.rows[0];
     });
     return sendSuccess(res, { message: `${entityName} status updated`, data: updated });
@@ -723,6 +751,8 @@ const getClaimsAdmin = async (req, res, next) => {
           WHERE lr.found_item_id = c.found_item_id AND lr.requester_id = c.claimant_id
           ORDER BY lr.created_at DESC LIMIT 1) AS access_request_reason,
         c.found_item_id, fi.title AS item_title, fi.status AS item_status,
+        fi.private_verification_note AS item_verification_note,
+        (fi.private_verification_doc_url IS NOT NULL) AS item_has_verification_doc,
         c.claimant_id, claimant.full_name AS claimant_name, claimant.email AS claimant_email, claimant.phone AS claimant_phone,
         fi.finder_id, finder.full_name AS finder_name, finder.email AS finder_email,
         reviewer.full_name AS reviewed_by_name,
@@ -1068,6 +1098,201 @@ const factoryReset = async (req, res, next) => {
   }
 };
 
+/**
+ * Get configurable platform settings (currently found-item public catalog visibility days).
+ */
+const getPlatformSettings = async (req, res, next) => {
+  try {
+    const found_item_visibility_days = await getFoundVisibilityDays();
+    return sendSuccess(res, {
+      data: { found_item_visibility_days }
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Update configurable platform settings.
+ */
+const updatePlatformSettings = async (req, res, next) => {
+  try {
+    const { found_item_visibility_days } = req.body || {};
+    if (found_item_visibility_days === undefined || found_item_visibility_days === null || found_item_visibility_days === '') {
+      return next(new AppError('found_item_visibility_days is required', 400));
+    }
+    const parsedDays = parseNonNegativeInteger(found_item_visibility_days, 'Visibility days');
+    if (parsedDays > MAX_VISIBILITY_DAYS) {
+      return next(new AppError(`Visibility days must be ${MAX_VISIBILITY_DAYS} or less`, 400));
+    }
+
+    const updated = await setFoundVisibilityDays(parsedDays, req.user.id);
+    return sendSuccess(res, {
+      message: 'Platform settings updated',
+      data: updated
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Set public catalog visibility duration (in days) for a specific found item.
+ */
+const updateFoundItemVisibilityDays = async (req, res, next) => {
+  try {
+    const id = parsePositiveInteger(req.params.id, 'Found item id');
+    const { days } = req.body || {};
+    if (days === undefined || days === null || days === '') {
+      return next(new AppError('days is required', 400));
+    }
+    const parsedDays = parseNonNegativeInteger(days, 'Visibility days');
+    if (parsedDays > MAX_VISIBILITY_DAYS) {
+      return next(new AppError(`Visibility days must be ${MAX_VISIBILITY_DAYS} or less`, 400));
+    }
+
+    const updated = await setFoundItemVisibilityDays(id, parsedDays);
+    if (!updated) {
+      return next(new AppError('Found item not found', 404));
+    }
+
+    return sendSuccess(res, {
+      message: parsedDays === 0
+        ? `Found item #${id} set to unlimited catalog visibility`
+        : `Found item #${id} catalog visibility set to ${parsedDays} day(s)`,
+      data: updated
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Notify a lost report's owner that a matching item was found by admin (or in catalog).
+ */
+const notifyLostReportOwner = async (req, res, next) => {
+  try {
+    const id = parsePositiveInteger(req.params.id, 'Lost report id');
+    const { message, found_item_id, mark_matched = true } = req.body || {};
+
+    let parsedFoundItemId = null;
+    if (found_item_id !== undefined && found_item_id !== null && String(found_item_id).trim() !== '') {
+      parsedFoundItemId = parsePositiveInteger(found_item_id, 'Found item id');
+    }
+
+    const customMsg = typeof message === 'string' ? message.trim() : '';
+    if (customMsg.length > 1000) {
+      return next(new AppError('Message must be 1000 characters or less', 400));
+    }
+
+    const result = await withTransaction(async (client) => {
+      const reportRes = await client.query(
+        'SELECT id, owner_id, title, status FROM lost_reports WHERE id = $1 FOR UPDATE',
+        [id]
+      );
+      if (!reportRes.rowCount) {
+        throw new AppError('Lost report not found', 404);
+      }
+      const report = reportRes.rows[0];
+
+      let foundItem = null;
+      if (parsedFoundItemId) {
+        const fiRes = await client.query(
+          'SELECT id, title FROM found_items WHERE id = $1',
+          [parsedFoundItemId]
+        );
+        if (!fiRes.rowCount) {
+          throw new AppError(`Found item #${parsedFoundItemId} not found`, 404);
+        }
+        foundItem = fiRes.rows[0];
+      }
+
+      const rawTitle = `Possible match for your lost item: ${report.title}`;
+      const title = rawTitle.length > 180 ? `${rawTitle.slice(0, 177)}...` : rawTitle;
+      const baseBody = customMsg ||
+        `Good news! An admin found a possible match for your lost report "${report.title}". Please check the Found Items catalog or contact the admin.`;
+      const body = foundItem
+        ? `${baseBody}\nMatched Found Item: #${foundItem.id} — ${foundItem.title}`
+        : baseBody;
+
+      const noteRes = await client.query(
+        `INSERT INTO notifications (user_id, type, title, body, related_type, related_id)
+         VALUES ($1, 'report_update', $2, $3, $4, $5)
+         RETURNING id, created_at`,
+        [
+          report.owner_id,
+          title,
+          body,
+          foundItem ? 'found_item' : 'lost_report',
+          foundItem ? foundItem.id : report.id
+        ]
+      );
+
+      let nextStatus = report.status;
+      const shouldMarkMatched = mark_matched !== false && ['active', 'matched'].includes(report.status);
+      if (shouldMarkMatched) nextStatus = 'matched';
+
+      await client.query(
+        `UPDATE lost_reports
+         SET status = $1,
+             admin_match_note = $2,
+             matched_found_item_id = $3,
+             matched_at = now(),
+             updated_at = now()
+         WHERE id = $4`,
+        [nextStatus, baseBody, foundItem ? foundItem.id : null, report.id]
+      );
+
+      return {
+        report_id: report.id,
+        status: nextStatus,
+        notification_id: noteRes.rows[0].id
+      };
+    });
+
+    cache.clear('admin:');
+    return sendSuccess(res, {
+      message: `Notification sent to item owner for lost report #${id}`,
+      data: result
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const getFoundItemVerificationDoc = async (req, res, next) => {
+  try {
+    const id = parsePositiveInteger(req.params.id, 'found item id');
+    const result = await query(
+      'SELECT private_verification_doc_url, private_verification_doc_type FROM found_items WHERE id = $1',
+      [id]
+    );
+    if (result.rowCount === 0 || !result.rows[0].private_verification_doc_url) {
+      return next(new AppError('Verification document not found', 404));
+    }
+
+    const fileUrl = result.rows[0].private_verification_doc_url;
+    const fileName = fileUrl.startsWith('private:')
+      ? fileUrl.slice('private:'.length)
+      : path.basename(fileUrl);
+    if (!fileName || path.basename(fileName) !== fileName) {
+      return next(new AppError('Verification document not found', 404));
+    }
+
+    const directory = fileUrl.startsWith('private:')
+      ? proofUpload.directory
+      : path.resolve(__dirname, '../../../uploads');
+    res.set('Cache-Control', 'private, no-store');
+    res.set('X-Content-Type-Options', 'nosniff');
+    res.type(result.rows[0].private_verification_doc_type || 'application/octet-stream');
+    return res.sendFile(path.join(directory, fileName), (error) => {
+      if (error) next(error);
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   getSummary,
   getPendingCases,
@@ -1077,9 +1302,12 @@ module.exports = {
   getFoundItemsAdmin,
   getLostReportsAdmin,
   getFoundItemAdminDetails,
+  getFoundItemVerificationDoc,
   getLostReportAdminDetails,
   updateFoundItemAdminStatus,
   updateLostReportAdminStatus,
+  notifyLostReportOwner,
+  updateFoundItemVisibilityDays,
   deleteFoundItemAdmin,
   deleteLostReportAdmin,
   getClaimsAdmin,
@@ -1089,5 +1317,7 @@ module.exports = {
   reviewLocationRequest,
   reviewOwnershipVerification,
   getAuditLogs,
+  getPlatformSettings,
+  updatePlatformSettings,
   factoryReset
 };
