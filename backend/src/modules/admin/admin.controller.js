@@ -1,10 +1,11 @@
-﻿const path = require('path');
+﻿const fs = require('fs');
+const path = require('path');
 const { query, withTransaction } = require('../../config/db');
 const { sendSuccess } = require('../../utils/response');
 const { AppError } = require('../../middlewares/error.middleware');
 const proofUpload = require('../../middlewares/proof-upload.middleware');
 const { requestBkashVerificationPayment } = require('../payments/bkash.service');
-const { getLiveLocations: readLiveLocations } = require('../../realtime/eventHub');
+const { getLiveLocations: readLiveLocations, clearLiveLocations, publishDataChanged } = require('../../realtime/eventHub');
 const { clearAuthCache, invalidateUser } = require('../../middlewares/auth.middleware');
 const { invalidateCategories } = require('../categories/categories.controller');
 const cache = require('../../utils/cache');
@@ -548,7 +549,7 @@ const getFoundItemsAdmin = async (req, res, next) => {
 const getCategoriesAdmin = async (req, res, next) => {
   try {
     const result = await query(
-      'SELECT id, name, slug, description, icon_url, is_active, created_at FROM categories ORDER BY name ASC'
+      'SELECT id, name, slug, description, icon_url, is_active, created_at FROM categories ORDER BY id ASC'
     );
     return sendSuccess(res, { data: result.rows, meta: { count: result.rowCount } });
   } catch (error) {
@@ -1113,10 +1114,32 @@ const factoryReset = async (req, res, next) => {
       // keep platform_settings/chatbot_settings as settings/config
     });
 
+    const adminAvatarRes = await query('SELECT avatar_url FROM users WHERE id = $1', [adminId]);
+    const keepFile = adminAvatarRes.rows[0] && adminAvatarRes.rows[0].avatar_url
+      ? path.basename(adminAvatarRes.rows[0].avatar_url)
+      : null;
+
+    const cleanDir = async (dir, preserve) => {
+      try {
+        const entries = await fs.promises.readdir(dir);
+        await Promise.all(entries.map((name) => {
+          if (name === '.gitkeep' || (preserve && name === preserve)) return null;
+          return fs.promises.unlink(path.join(dir, name)).catch(() => {});
+        }));
+      } catch (_) {}
+    };
+
+    await Promise.all([
+      cleanDir(path.resolve(__dirname, '../../../uploads'), keepFile),
+      cleanDir(proofUpload.directory, null)
+    ]);
+
+    clearLiveLocations();
     clearAuthCache();
     invalidateCategories();
-    cache.clear('admin:');
-    return sendSuccess(res, { message: 'Factory reset completed. Platform data was deleted (current admin kept).' });
+    cache.clear();
+    publishDataChanged();
+    return sendSuccess(res, { message: 'Factory reset completed. All platform data was deleted (current admin kept).' });
   } catch (error) {
     next(error);
   }
