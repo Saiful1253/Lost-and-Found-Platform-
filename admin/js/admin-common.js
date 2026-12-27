@@ -236,7 +236,46 @@ window.addEventListener('ll:admin-cache-error', (event) => {
   lastAdminCacheErrorToastAt = now;
   console.warn('Admin background refresh failed:', event.detail && event.detail.message);
 });
+async function openFoundVerificationDoc(foundItemId) {
+  const dialog = ensureClaimProofDialog();
+  const title = document.getElementById('claimProofDialogTitle');
+  const content = document.getElementById('claimProofDialogContent');
+  clearClaimProofPreviews();
+  title.textContent = `Finder Private Verification Document (Item #${foundItemId})`;
+  content.innerHTML = '<div class="muted">Loading verification document…</div>';
+  if (!dialog.open) dialog.showModal();
+  try {
+    const response = await fetch(
+      `${API_BASE}/admin/found-items/${encodeURIComponent(foundItemId)}/verification-doc`,
+      { headers: { Authorization: `Bearer ${getAdminToken()}` } }
+    );
+    if (!response.ok) {
+      const payload = await response.json().catch(() => ({}));
+      throw new Error(payload.message || 'Could not load the verification document.');
+    }
+    const contentType = response.headers.get('content-type') || '';
+    const objectUrl = URL.createObjectURL(await response.blob());
+    claimProofObjectUrls.push(objectUrl);
+    if (contentType.startsWith('image/')) {
+      const image = document.createElement('img');
+      image.src = objectUrl;
+      image.alt = 'Finder private verification document';
+      image.style.cssText = 'display:block;max-width:100%;max-height:70vh;object-fit:contain;';
+      content.replaceChildren(image);
+    } else {
+      const frame = document.createElement('iframe');
+      frame.src = objectUrl;
+      frame.title = 'Finder private verification document';
+      frame.style.cssText = 'display:block;width:100%;height:70vh;border:1px solid var(--border);';
+      content.replaceChildren(frame);
+    }
+  } catch (error) {
+    content.innerHTML = `<div class="alert alert-error">${esc(error.message)}</div>`;
+  }
+}
+
 window.openClaimProofs = openClaimProofs;
+window.openFoundVerificationDoc = openFoundVerificationDoc;
 
 window.addEventListener('unhandledrejection', (e) => {
   const msg = (e && e.reason && e.reason.message) ? e.reason.message : 'Unexpected error';
