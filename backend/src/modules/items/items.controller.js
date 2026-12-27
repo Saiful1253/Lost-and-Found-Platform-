@@ -98,7 +98,6 @@ const getFoundItems = async (req, res, next) => {
 
     const cacheKey = 'items:found:' + [appliedSort,safeLimit,safeOffset,category_id||'',String(search||'').toLowerCase(),String(location||'').toLowerCase(),date_from||'',date_to||''].join(':');
     const payload = await cache.wrap(cacheKey, 15000, async () => {
-      await archiveExpiredFoundItems();
       const result = await query(sql, params);
       const total = result.rowCount ? Number(result.rows[0].total_count) : 0;
       const rows = result.rows.map(({ total_count, ...row }) => row);
