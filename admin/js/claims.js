@@ -16,7 +16,7 @@ async function loadPageData(){
     setApiStatus('API Error', true);
     if (!claimRows.length) {
       document.getElementById('claimsTableBody').innerHTML =
-        '<tr><td colspan="9" class="muted">Claims could not be loaded. Use Refresh to try again.</td></tr>';
+        '<tr><td colspan="10" class="muted">Claims could not be loaded. Use Refresh to try again.</td></tr>';
     } else {
       showToast(e.message,true);
     }
@@ -39,7 +39,7 @@ function renderClaims(){
   const filter = document.getElementById('claimStatusFilter').value;
   const rows = claimRows.filter(c => filter==='all' || c.status===filter);
   const body = document.getElementById('claimsTableBody');
-  if (!rows.length){ body.innerHTML = '<tr><td colspan="9">No claims found.</td></tr>'; return; }
+  if (!rows.length){ body.innerHTML = '<tr><td colspan="10">No claims found.</td></tr>'; return; }
   body.innerHTML = rows.map(c => {
     const viewedProofs = viewedVerificationDocs.get(String(c.id));
     const mustViewProof = c.verification_bundle &&
@@ -57,6 +57,7 @@ function renderClaims(){
       <td class="muted claim-statement">${c.verification_bundle
         ? `<details><summary>Review request details</summary><p class="mt-1">${esc(c.statement)}</p><p class="mt-1"><strong>Access reason:</strong> ${esc(c.access_request_reason || '-')}</p></details>`
         : detailText(c.statement)}</td>
+      <td class="muted claim-statement">${detailText(c.item_verification_note)}${c.item_has_verification_doc ? `<div class="mt-1"><button type="button" class="btn btn-sm btn-outline" data-view-item-verification-doc data-item-id="${esc(c.found_item_id)}">View Doc</button></div>` : ''}</td>
       <td>${c.proof_count}</td>
       <td>${pill(c.status)}</td>
       <td>${fmtDate(c.created_at)}</td>
@@ -66,6 +67,12 @@ function renderClaims(){
 }
 
 document.getElementById('claimsTableBody').addEventListener('click', async event => {
+  const itemDocButton = event.target.closest('[data-view-item-verification-doc]');
+  if (itemDocButton) {
+    window.openFoundVerificationDoc(itemDocButton.dataset.itemId);
+    return;
+  }
+
   const proofButton = event.target.closest('[data-view-claim-proofs]');
   if (proofButton) {
     window.openClaimProofs(proofButton.dataset.id);
