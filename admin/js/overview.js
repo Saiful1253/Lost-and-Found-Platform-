@@ -23,9 +23,9 @@ function renderFromPayloads(summaryPayload, auditPayload, period) {
     const summary = summaryPayload.data;
     const requiredCounts = [
       'pending_claims', 'pending_location_requests', 'pending_chat_permissions',
-      'pending_listing_reports', 'pending_message_reports', 'open_disputes',
+      'pending_listing_reports', 'open_disputes',
       'total_claims', 'total_location_requests', 'total_chat_permissions',
-      'total_listing_reports', 'total_message_reports', 'total_disputes'
+      'total_listing_reports', 'total_disputes', 'total_lost_reports'
     ];
     if (requiredCounts.some((key) => summary[key] == null)) {
       renderSummaryUnavailable();
@@ -86,7 +86,7 @@ document.getElementById('analyticsPeriod').addEventListener('change', () => load
 onAdminDataChanged(() => loadPageData({ force: true }));
 function renderSummary(s) {
   const openDisputes = Number(s.open_disputes) || 0;
-  const pendingTotal = (s.pending_claims||0)+(s.pending_location_requests||0)+(s.pending_chat_permissions||0)+(s.pending_listing_reports||0)+(s.pending_message_reports||0)+openDisputes;
+  const pendingTotal = (s.pending_claims||0)+(s.pending_location_requests||0)+(s.pending_chat_permissions||0)+(s.pending_listing_reports||0)+openDisputes;
   document.getElementById('sTotalUsers').textContent = s.total_users ?? 0;
   document.getElementById('sUsersMeta').textContent = `${s.total_finders??0} finders ? ${s.total_owners??0} item owners ? ${s.total_admins??0} admins`;
   document.getElementById('sFound').textContent = s.total_found_items ?? 0;
@@ -101,11 +101,12 @@ function renderSummary(s) {
     : 'All clear · 0 open disputes';
   document.getElementById('sCategories').textContent = s.total_categories ?? 0;
   const snap = [
+    ['Lost reports', s.total_lost_reports || 0],
     ['Claims submitted', s.total_claims || 0],
     ['Location requests', s.total_location_requests || 0],
     ['Chat permissions', s.total_chat_permissions || 0],
     ['Listing reports', s.total_listing_reports || 0],
-    ['Message reports', s.total_message_reports || 0],
+
     ['Disputes raised', s.total_disputes || 0]
   ];
   document.getElementById('moderationSnapshot').innerHTML = snap.map(([label,val])=>`<div class="snapshot-row"><span>${label}</span><strong class="${val?'text-warn':''}">${val}</strong></div>`).join('');
@@ -117,7 +118,7 @@ function renderSummaryUnavailable() {
   ['sUsersMeta', 'sFoundMeta', 'sLostMeta', 'sClaimsMeta', 'sPendingMeta'].forEach((id) => {
     document.getElementById(id).textContent = 'Summary unavailable';
   });
-  const labels = ['Claims submitted', 'Location requests', 'Chat permissions', 'Listing reports', 'Message reports', 'Disputes raised'];
+  const labels = ['Lost reports', 'Claims submitted', 'Location requests', 'Chat permissions', 'Listing reports', 'Disputes raised'];
   document.getElementById('moderationSnapshot').innerHTML = labels.map((label) =>
     `<div class="snapshot-row"><span>${label}</span><strong>—</strong></div>`
   ).join('');
