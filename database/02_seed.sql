@@ -39,5 +39,6 @@ INSERT INTO platform_settings (key, value, description) VALUES
   ('max_file_size_mb',       '5'::jsonb,                           'Max upload size'),
   ('session_timeout_minutes','60'::jsonb,                          'Login session lifetime'),
   ('maintenance_mode',       'false'::jsonb,                       'Toggle site maintenance'),
-  ('backup_enabled',         'true'::jsonb,                        'Daily backup flag (NFR: Backup)')
+  ('backup_enabled',         'true'::jsonb,                        'Daily backup flag (NFR: Backup)'),
+  ('found_item_visibility_days', '30'::jsonb,                      'Days a found item remains visible in public catalogs before auto-archiving (0 = never expire)')
 ON CONFLICT (key) DO NOTHING;
