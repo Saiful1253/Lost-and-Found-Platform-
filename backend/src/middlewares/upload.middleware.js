@@ -43,7 +43,7 @@ const upload = multer({
 });
 
 upload.foundItemFiles = upload.fields([
-  { name: 'photo', maxCount: 1 },
+  { name: 'photo', maxCount: 5 },
   { name: 'verification_doc', maxCount: 1 }
 ]);
 
