@@ -37,6 +37,12 @@
           action = '<a class="btn btn-ghost btn-sm mt-1" href="chat.html">Open chat</a> ';
         } else if (note.type === 'claim_submitted' || note.type === 'claim_verified' || note.type === 'claim_rejected' || note.type === 'dispute_opened') {
           action = '<a class="btn btn-ghost btn-sm mt-1" href="claims.html">View claims</a> ';
+        } else if (note.type === 'report_update') {
+          if (note.related_type === 'found_item' && note.related_id) {
+            action = '<a class="btn btn-primary btn-sm mt-1" href="item-detail.html?id=' + encodeURIComponent(note.related_id) + '">View found item</a> ';
+          } else {
+            action = '<a class="btn btn-ghost btn-sm mt-1" href="index.html">Browse found catalog</a> ';
+          }
         }
         return '<article class="notice ' + (note.is_read ? '' : 'notice-unread') + '" data-id="' + note.id + '">' +
           '<div class="notice-dot" aria-hidden="true"></div>' +
