@@ -10,6 +10,7 @@ const pool = new Pool({
   max: parseInt(process.env.DB_POOL_MAX || '20', 10), // maximum connection pool size
   idleTimeoutMillis: 30000,
   connectionTimeoutMillis: 5000,
+  statement_timeout: 15000,
   keepAlive: true,
   keepAliveInitialDelayMillis: 10000,
 });
@@ -28,8 +29,8 @@ const query = async (text, params) => {
   try {
     const res = await pool.query(text, params);
     const duration = Date.now() - start;
-    if (process.env.NODE_ENV === 'development') {
-      console.log(`[SQL Query] (${duration}ms) ${text.substring(0, 100).replace(/\s+/g, ' ')}`);
+    if (duration >= 150) {
+      console.warn(`[Slow SQL] (${duration}ms) ${text.substring(0, 120).replace(/\s+/g, ' ')}`);
     }
     return res;
   } catch (error) {
