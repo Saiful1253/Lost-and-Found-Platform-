@@ -70,6 +70,32 @@ if (!requireAdminAuth()) {
     return `<div class="admin-item-cell">${thumbnail}<span class="cell-main">${esc(item.title)}</span></div>`;
   }
 
+  function visibilitySelectHtml(item) {
+    const presetDays = [0, 1, 3, 5, 7, 10, 14, 15, 30, 60, 90];
+    const current = item.visibility_days == null ? 0 : Number(item.visibility_days);
+    const optionsList = presetDays.includes(current)
+      ? presetDays
+      : [...presetDays, current].sort((a, b) => a - b);
+    const disabled = ['returned', 'removed'].includes(item.status) ? ' disabled' : '';
+    const optionsHtml = optionsList.map((days) => {
+      const label = days === 0 ? 'Unlimited' : `${days} day${days === 1 ? '' : 's'}`;
+      const selected = days === current ? ' selected' : '';
+      return `<option value="${days}"${selected}>${label}</option>`;
+    }).join('') + '<option value="custom">Custom days...</option>';
+
+    let metaText = 'Always visible';
+    if (item.status === 'archived') {
+      metaText = 'Expired / Off';
+    } else if (item.expires_at) {
+      metaText = `Ends ${fmtDateOnly(item.expires_at)}`;
+    }
+
+    return `<div style="display:flex;flex-direction:column;gap:0.25rem;min-width:125px;">
+      <select class="input-select" data-action="visibility" data-id="${item.id}" data-prev="${current}" aria-label="Catalog visibility days"${disabled}>${optionsHtml}</select>
+      <span class="muted small">${esc(metaText)}</span>
+    </div>`;
+  }
+
   function rowHtml(item) {
     const claimStatusAction = ['active', 'matched'].includes(item.status)
       ? `<button type="button" class="btn btn-sm btn-outline" data-action="claim-status" data-status="${item.status === 'matched' ? 'active' : 'matched'}" data-id="${item.id}">Mark ${item.status === 'matched' ? 'unclaimed' : 'claimed'}</button>`
@@ -90,8 +116,10 @@ if (!requireAdminAuth()) {
       <td>${esc(fmtDateOnly(item.date_found))}</td>
       <td class="admin-location">${esc(item.location_text || '-')}</td>
       <td class="admin-description">${detailText(item.description)}</td>
+      <td class="admin-description">${detailText(item.private_verification_note)}${item.has_private_verification_doc ? `<div class="mt-1"><button type="button" class="btn btn-sm btn-outline" data-action="view-verification-doc" data-id="${item.id}">View Doc</button></div>` : ''}</td>
       <td>${Number(item.claims_count) || 0}</td>
       <td>${statusBadge(item.status)}</td>
+      <td>${visibilitySelectHtml(item)}</td>
       <td>${esc(fmtDate(item.created_at))}</td>
       <td><div class="actions-cell">
         <button type="button" class="btn btn-sm btn-outline" data-action="view" data-id="${item.id}">View Details</button>
@@ -114,7 +142,7 @@ if (!requireAdminAuth()) {
   function renderFoundItems() {
     tbody.innerHTML = rowsData.length
       ? rowsData.map(rowHtml).join('')
-      : '<tr><td colspan="13">No found items match these filters.</td></tr>';
+      : '<tr><td colspan="15">No found items match these filters.</td></tr>';
     updatePagination();
   }
 
@@ -125,7 +153,7 @@ if (!requireAdminAuth()) {
     const warm = !!peekAdminPageCache(endpoint);
     if (!warm && !rowsData.length) {
       setApiStatus('Loading...');
-      tbody.innerHTML = '<tr><td colspan="13">Loading found items…</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="15">Loading found items…</td></tr>';
       pageInfo.textContent = 'Loading found items…';
     }
     try {
@@ -139,7 +167,7 @@ if (!requireAdminAuth()) {
       if (version !== loadVersion) return;
       if (!rowsData.length) {
         rowsData = []; total = 0;
-        tbody.innerHTML = `<tr><td colspan="13">${esc(error.message || 'Could not load found items.')}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="15">${esc(error.message || 'Could not load found items.')}</td></tr>`;
         updatePagination();
       }
       setApiStatus('API Error', true);
@@ -187,10 +215,16 @@ if (!requireAdminAuth()) {
           ${detailField('Location public', item.is_location_public ? 'Yes' : 'No')}
           ${detailField('Claims count', item.claims_count)}
           ${detailField('Status', statusBadgeText(item.status))}
+          ${detailField('Catalog visibility', !item.visibility_days ? 'Unlimited' : `${item.visibility_days} day(s)`)}
+          ${detailField('Catalog expires at', item.expires_at ? fmtDate(item.expires_at) : 'Never')}
           ${detailField('Created at', fmtDate(item.created_at))}
           ${detailField('Updated at', fmtDate(item.updated_at))}
           ${detailField('Description', item.description)}
-        </dl>`;
+          ${detailField('Private verification (Admin only)', item.private_verification_note)}
+        </dl>` +
+        (item.has_private_verification_doc
+          ? `<div class="mt-2"><button type="button" class="btn btn-sm btn-outline" data-action="view-verification-doc" data-id="${esc(item.id)}">View private verification document</button></div>`
+          : '');
       detailsDialog.showModal();
     } catch (error) {
       showToast(error.message || 'Could not load found item details.', true);
@@ -231,7 +265,7 @@ if (!requireAdminAuth()) {
       const columns = [
         ['Found Item ID', 'id'], ['Item', 'title'], ['Category', 'category_name'], ['Finder Name', 'finder_name'],
         ['Email', 'finder_email'], ['Phone', 'finder_phone'], ['Date Found', 'date_found'],
-        ['Found Location', 'location_text'], ['Description', 'description'], ['Claims Count', 'claims_count'],
+        ['Found Location', 'location_text'], ['Description', 'description'], ['Private Verification (Admin)', 'private_verification_note'], ['Claims Count', 'claims_count'],
         ['Status', 'status'], ['Created At', 'created_at']
       ];
       const csv = '\ufeff' + [
@@ -254,11 +288,20 @@ if (!requireAdminAuth()) {
     }
   }
 
+  detailsContent.addEventListener('click', (event) => {
+    const button = event.target.closest('button[data-action="view-verification-doc"]');
+    if (button) window.openFoundVerificationDoc(button.dataset.id);
+  });
+
   tbody.addEventListener('click', async (event) => {
-    const button = event.target.closest('[data-action]');
+    const button = event.target.closest('button[data-action]');
     if (!button) return;
     const item = rowsData.find((value) => String(value.id) === button.dataset.id);
     if (!item) return;
+    if (button.dataset.action === 'view-verification-doc') {
+      window.openFoundVerificationDoc(item.id);
+      return;
+    }
     if (button.dataset.action === 'view') return viewDetails(item.id);
     if (button.dataset.action === 'claims') {
       window.location.href = `./claims.html?found_item_id=${encodeURIComponent(item.id)}`;
@@ -306,6 +349,41 @@ if (!requireAdminAuth()) {
       await loadPageData();
     } catch (error) {
       showToast(error.message || 'Could not update found item status.', true);
+    }
+  });
+
+  tbody.addEventListener('change', async (event) => {
+    const select = event.target.closest('select[data-action="visibility"]');
+    if (!select) return;
+    const id = select.dataset.id;
+    let days;
+    if (select.value === 'custom') {
+      const input = window.prompt('How many days should this item show in the public catalog? (Enter 0 for unlimited)', select.dataset.prev || '7');
+      if (input === null) {
+        select.value = select.dataset.prev || '0';
+        return;
+      }
+      const trimmed = input.trim();
+      if (!/^\d+$/.test(trimmed) || Number(trimmed) > 3650) {
+        showToast('Please enter a valid number of days between 0 and 3650.', true);
+        select.value = select.dataset.prev || '0';
+        return;
+      }
+      days = Number(trimmed);
+    } else {
+      days = Number(select.value);
+    }
+    select.disabled = true;
+    try {
+      const res = await apiRequest(`/admin/found-items/${encodeURIComponent(id)}/visibility`, {
+        method: 'PATCH',
+        body: JSON.stringify({ days })
+      });
+      showToast((res && res.message) || `Found item #${id} catalog visibility updated.`);
+      await loadPageData();
+    } catch (error) {
+      showToast(error.message || 'Could not update catalog visibility.', true);
+      await loadPageData();
     }
   });
 
