@@ -344,11 +344,15 @@
       var statement = validate.text(document.getElementById('verificationStatement').value);
       var reason = validate.text(document.getElementById('verificationReason').value);
       var proofInput = document.getElementById('verificationProof');
+      var proofDescription = validate.text(document.getElementById('verificationProofDescription').value);
       if (statement.length < 15) {
         return validate.showError('verificationError', 'Describe unique ownership details in at least 15 characters.');
       }
       if (!proofInput.files || !proofInput.files.length) {
         return validate.showError('verificationError', 'Upload an ownership evidence file before submitting.');
+      }
+      if (!proofDescription) {
+        return validate.showError('verificationError', 'Describe the uploaded document before submitting.');
       }
       if (!reason) {
         return validate.showError('verificationError', 'Explain why you need chat and location access.');
@@ -357,7 +361,7 @@
       var formData = new FormData();
       formData.append('statement', statement);
       formData.append('reason', reason);
-      formData.append('proof_description', document.getElementById('verificationProofDescription').value.trim());
+      formData.append('proof_description', proofDescription);
       formData.append('proof', proofInput.files[0]);
       var button = document.getElementById('verificationSubmitBtn');
       var restore = ui.setBusy(button, 'Submitting…');
