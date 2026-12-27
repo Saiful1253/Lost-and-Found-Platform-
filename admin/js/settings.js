@@ -110,14 +110,24 @@ document.getElementById('passwordForm').addEventListener('submit', async (e) => 
 });
 
 document.getElementById('factoryResetBtn').addEventListener('click', async () => {
+  const btn = document.getElementById('factoryResetBtn');
   const confirmText = document.getElementById('factoryConfirm').value.trim();
   if (confirmText !== 'FACTORY_RESET') { showToast('Type FACTORY_RESET to confirm', true); return; }
   if (!confirm('This will permanently delete all platform data. Continue?')) return;
+  const origText = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Resetting…';
   try {
     const res = await apiRequest('/admin/factory-reset', { method: 'POST', body: JSON.stringify({ confirm: confirmText }) });
     document.getElementById('factoryConfirm').value = '';
+    if (typeof clearAdminPageCache === 'function') clearAdminPageCache();
     showToast(res.message || 'Factory reset completed');
-  } catch (err) { showToast(err.message, true); }
+  } catch (err) {
+    showToast(err.message, true);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = origText;
+  }
 });
 
 try { loadPageData(); } catch (e) { setApiStatus('API Error', true); showToast(e.message || 'Settings load error', true); console.error(e); }
