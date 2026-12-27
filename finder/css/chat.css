@@ -111,8 +111,7 @@
   border-color:#bfdbfe
 }
 
-.msg-met/* Default look for links and images */
-a {
+.msg-meta {
   display:flex;
   justify-content:space-between;
   gap:.75rem;
@@ -121,16 +120,14 @@ a {
   margin-bottom:.3rem
 }
 
-.msg-/* Basic page layout: background, text color, and full-height column layout */
-body {
+.msg-body {
   font-size:.92rem;
   line-height:1.55;
   white-space:pre-wrap;
   word-break:break-word
 }
 
-.chat-compose textare/* Default look for links and images */
-a {
+.chat-compose textarea {
   width:100%;
   min-height:74px;
   resize:vertical;
