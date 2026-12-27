@@ -30,6 +30,7 @@
   var photoEl = document.getElementById('postPhoto');
   var photoField = document.getElementById('photoField');
   var photoPreview = document.getElementById('photoPreview');
+  var photoPreviewGrid = document.getElementById('photoPreviewGrid');
   var verificationDocEl = document.getElementById('postVerificationDoc');
   var verificationDocField = document.getElementById('verificationDocField');
   var errorEl = document.getElementById('postError');
@@ -167,20 +168,40 @@
 
   if (photoEl) {
     photoEl.addEventListener('change', function () {
-      var file = photoEl.files && photoEl.files[0];
-      if (!file) return;
-      if (!/^image\/(jpeg|png|webp)$/.test(file.type)) {
-        ui.toast('Please choose a JPG, PNG or WEBP image.', true);
+      var files = Array.prototype.slice.call(photoEl.files || []);
+      if (photoPreviewGrid) photoPreviewGrid.innerHTML = '';
+      if (photoPreviewGrid) photoPreviewGrid.classList.add('hidden');
+      if (photoPreview) photoPreview.classList.add('hidden');
+      if (!files.length) return;
+      if (files.length > 5) {
+        ui.toast('You can upload up to 5 photos.', true);
         photoEl.value = '';
         return;
       }
-      if (file.size > 5 * 1024 * 1024) {
-        ui.toast('The photo must be 5 MB or smaller.', true);
-        photoEl.value = '';
-        return;
+      for (var i = 0; i < files.length; i += 1) {
+        var file = files[i];
+        if (!/^image\/(jpeg|png|webp)$/.test(file.type)) {
+          ui.toast('Please choose JPG, PNG or WEBP images only.', true);
+          photoEl.value = '';
+          return;
+        }
+        if (file.size > 5 * 1024 * 1024) {
+          ui.toast('Each photo must be 5 MB or smaller.', true);
+          photoEl.value = '';
+          return;
+        }
       }
-      if (photoPreview) {
-        photoPreview.src = URL.createObjectURL(file);
+      if (photoPreviewGrid) {
+        files.forEach(function (f) {
+          var img = document.createElement('img');
+          img.src = URL.createObjectURL(f);
+          img.alt = 'Selected photo preview';
+          img.style.cssText = 'height:120px;width:120px;object-fit:cover;border-radius:10px;border:1px solid var(--border);margin-right:0.5rem;margin-bottom:0.5rem;';
+          photoPreviewGrid.appendChild(img);
+        });
+        photoPreviewGrid.classList.remove('hidden');
+      } else if (photoPreview) {
+        photoPreview.src = URL.createObjectURL(files[0]);
         photoPreview.classList.remove('hidden');
       }
     });
@@ -252,8 +273,10 @@
             formData.append(key, payload[key]);
           }
         });
-        if (photoEl && photoEl.files && photoEl.files[0]) {
-          formData.append('photo', photoEl.files[0]);
+        if (photoEl && photoEl.files && photoEl.files.length) {
+          Array.prototype.forEach.call(photoEl.files, function (file) {
+            formData.append('photo', file);
+          });
         }
         if (verificationDocEl && verificationDocEl.files && verificationDocEl.files[0]) {
           formData.append('verification_doc', verificationDocEl.files[0]);
