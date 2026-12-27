@@ -15,7 +15,12 @@ function streamEvents(res, role) {
 
   const unsubscribe = subscribe(res, role);
   const heartbeat = setInterval(() => {
-    if (!res.write(': keep-alive\n\n')) {
+    try {
+      if (!res.write(': keep-alive\n\n')) {
+        clearInterval(heartbeat);
+        unsubscribe();
+      }
+    } catch (_) {
       clearInterval(heartbeat);
       unsubscribe();
     }
