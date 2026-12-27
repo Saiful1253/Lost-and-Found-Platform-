@@ -14,6 +14,14 @@ if (!requireAdminAuth()) {
   const exportButton = document.getElementById('lostExport');
   const detailsDialog = document.getElementById('lostDetailsDialog');
   const detailsContent = document.getElementById('lostDetailsContent');
+  const notifyDialog = document.getElementById('notifyOwnerDialog');
+  const notifyForm = document.getElementById('notifyOwnerForm');
+  const notifySummary = document.getElementById('notifyReportSummary');
+  const notifyFoundItemId = document.getElementById('notifyFoundItemId');
+  const notifyMessage = document.getElementById('notifyMessage');
+  const notifyMarkMatched = document.getElementById('notifyMarkMatched');
+  const notifySubmitBtn = document.getElementById('notifySubmitBtn');
+  let notifyReportId = null;
   let rowsData = [];
   let offset = 0;
   let total = 0;
@@ -68,6 +76,10 @@ if (!requireAdminAuth()) {
   }
 
   function rowHtml(report) {
+    const canNotify = !['recovered', 'returned', 'removed'].includes(report.status);
+    const notifyBtn = canNotify
+      ? `<button type="button" class="btn btn-sm btn-primary" data-action="notify" data-id="${report.id}">Notify Owner</button>`
+      : '';
     const canDeactivate = !['recovered', 'returned'].includes(report.status);
     const action = report.status === 'removed' || report.status === 'archived'
       ? `<button type="button" class="btn btn-sm btn-outline" data-action="activate" data-id="${report.id}">Reactivate</button>`
@@ -88,6 +100,7 @@ if (!requireAdminAuth()) {
       <td>${esc(fmtDate(report.created_at))}</td>
       <td><div class="actions-cell">
         <button type="button" class="btn btn-sm btn-outline" data-action="view" data-id="${report.id}">View Details</button>
+        ${notifyBtn}
         ${action}
         <button type="button" class="btn btn-sm btn-danger" data-action="delete" data-id="${report.id}">Archive</button>
       </div></td>
@@ -238,6 +251,15 @@ if (!requireAdminAuth()) {
     const report = rowsData.find((item) => String(item.id) === button.dataset.id);
     if (!report) return;
     if (button.dataset.action === 'view') return viewDetails(report.id);
+    if (button.dataset.action === 'notify') {
+      notifyReportId = report.id;
+      notifySummary.textContent = `Report #${report.id}: ${report.title} (Owner: ${report.owner_name || report.owner_email || 'Unknown'})`;
+      notifyFoundItemId.value = '';
+      notifyMessage.value = `Good news! We found an item that may match your lost report "${report.title}". Please check the Found Items catalog or contact us to verify ownership.`;
+      notifyMarkMatched.checked = true;
+      notifyDialog.showModal();
+      return;
+    }
     if (button.dataset.action === 'delete') {
       if (!window.confirm(`Archive lost report #${report.id}? It will be hidden from public listings, but its records and overview history will be kept. You can reactivate it later.`)) return;
       try {
@@ -271,6 +293,41 @@ if (!requireAdminAuth()) {
   detailsDialog.addEventListener('click', (event) => {
     if (event.target === detailsDialog) detailsDialog.close();
   });
+
+  if (notifyDialog) {
+    notifyDialog.querySelectorAll('[data-close-notify]').forEach((btn) => {
+      btn.addEventListener('click', () => notifyDialog.close());
+    });
+    notifyDialog.addEventListener('click', (event) => {
+      if (event.target === notifyDialog) notifyDialog.close();
+    });
+    notifyForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (!notifyReportId) return;
+      notifySubmitBtn.disabled = true;
+      notifySubmitBtn.textContent = 'Sending…';
+      try {
+        const payload = {
+          message: notifyMessage.value.trim(),
+          mark_matched: notifyMarkMatched.checked
+        };
+        const rawFoundId = notifyFoundItemId.value.trim();
+        if (rawFoundId) payload.found_item_id = Number(rawFoundId);
+        const res = await apiRequest(`/admin/lost-reports/${encodeURIComponent(notifyReportId)}/notify-owner`, {
+          method: 'POST',
+          body: JSON.stringify(payload)
+        });
+        notifyDialog.close();
+        showToast((res && res.message) || 'Owner notified.');
+        await loadPageData();
+      } catch (error) {
+        showToast(error.message || 'Could not notify owner.', true);
+      } finally {
+        notifySubmitBtn.disabled = false;
+        notifySubmitBtn.textContent = 'Send Notification';
+      }
+    });
+  }
 
   [category, status, dateFrom, dateTo, pageSize].forEach((element) => {
     element.addEventListener('change', () => {
