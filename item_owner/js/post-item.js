@@ -144,7 +144,8 @@
       mapId: 'locationMap',
       latInput: 'postLat',
       lngInput: 'postLng',
-      hintId: 'mapHint'
+      hintId: 'mapHint',
+      locationInput: 'postLocationText'
     });
 
     var useBtn = document.getElementById('useMyLocation');
