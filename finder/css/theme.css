@@ -74,8 +74,7 @@ a {
   color:#94a3b8
 }
 
-[data-theme="dark"] .search-bar input,[data-theme="dark"] .search-bar select,[data-theme="dark"] .form-group input,[data-theme="dark"] .form-group select,[data-theme="dark"] .form-group textarea,[data-theme="dark"] .chat-compose textare/* Default look for links and images */
-a {
+[data-theme="dark"] .search-bar input,[data-theme="dark"] .search-bar select,[data-theme="dark"] .form-group input,[data-theme="dark"] .form-group select,[data-theme="dark"] .form-group textarea,[data-theme="dark"] .chat-compose textarea {
   background:#0f172a;
   color:var(--text);
   border-color:#334155
@@ -92,8 +91,7 @@ a {
   border-color:#3b82f6
 }
 
-[data-theme="dark"] .chat-thread-preview,[data-theme="dark"] .msg-met/* Default look for links and images */
-a {
+[data-theme="dark"] .chat-thread-preview,[data-theme="dark"] .msg-meta {
   color:#cbd5e1
 }
 
