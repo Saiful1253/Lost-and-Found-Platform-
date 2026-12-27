@@ -279,7 +279,23 @@
     document.getElementById('detailCategory').textContent = item.category_name || 'Uncategorised';
     document.getElementById('detailStatus').innerHTML = statusPill(item.status);
     document.getElementById('detailDate').textContent = api.formatDate(item.date_found);
-    document.getElementById('detailDescription').textContent = item.description || 'No description was provided.';
+    var descEl = document.getElementById('detailDescription');
+    descEl.textContent = item.description || 'No description was provided.';
+    if (item.is_own && (item.private_verification_note || item.has_private_verification_doc)) {
+      var privBox = document.getElementById('detailPrivateVerification');
+      if (!privBox) {
+        privBox = document.createElement('div');
+        privBox.id = 'detailPrivateVerification';
+        privBox.className = 'mt-1 muted small';
+        descEl.insertAdjacentElement('afterend', privBox);
+      }
+      var privHtml = '<strong>Private verification (Admin &amp; you only):</strong> ';
+      privHtml += item.private_verification_note ? escape(item.private_verification_note) : 'No text note.';
+      if (item.has_private_verification_doc) {
+        privHtml += ' <span class="pill pill-soft">Verification document attached</span>';
+      }
+      privBox.innerHTML = privHtml;
+    }
     document.getElementById('detailPosted').textContent = 'Posted ' + api.formatDateTime(item.created_at);
     document.getElementById('detailReporter').textContent = item.is_own
       ? 'You reported this item'
