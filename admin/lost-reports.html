@@ -90,6 +90,31 @@
     </div>
     <div id="lostDetailsContent" class="detail-dialog-content"></div>
   </dialog>
+  <dialog class="detail-dialog" id="notifyOwnerDialog" aria-labelledby="notifyOwnerTitle">
+    <div class="detail-dialog-header">
+      <h3 id="notifyOwnerTitle">Notify Item Owner</h3>
+      <button type="button" class="btn btn-sm btn-outline" data-close-notify>Close</button>
+    </div>
+    <form id="notifyOwnerForm" class="detail-dialog-content" style="display:flex;flex-direction:column;gap:0.9rem;">
+      <p class="muted small" id="notifyReportSummary" style="margin:0;"></p>
+      <div class="form-group" style="margin:0;">
+        <label for="notifyFoundItemId">Matching Found Item ID <span class="muted small">(optional)</span></label>
+        <input id="notifyFoundItemId" type="number" min="1" step="1" placeholder="e.g. 37 (if posted in Found Items)" />
+      </div>
+      <div class="form-group" style="margin:0;">
+        <label for="notifyMessage">Message to Owner</label>
+        <textarea id="notifyMessage" rows="4" maxlength="1000" required placeholder="Let the owner know where/how to verify and collect their item."></textarea>
+      </div>
+      <label style="display:flex;align-items:center;gap:0.5rem;font-size:0.9rem;cursor:pointer;">
+        <input id="notifyMarkMatched" type="checkbox" checked />
+        <span>Mark this lost report as <strong>Potential match</strong></span>
+      </label>
+      <div style="display:flex;gap:0.6rem;justify-content:flex-end;margin-top:0.25rem;">
+        <button type="button" class="btn btn-sm btn-outline" data-close-notify>Cancel</button>
+        <button type="submit" class="btn btn-sm btn-primary" id="notifySubmitBtn">Send Notification</button>
+      </div>
+    </form>
+  </dialog>
   <script src="./js/api.js"></script>
   <script src="./js/admin-common.js"></script>
   <script src="./js/lost-reports.js"></script>
