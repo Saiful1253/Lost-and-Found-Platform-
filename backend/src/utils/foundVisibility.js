@@ -37,6 +37,18 @@ function ensureFoundVisibilitySetup() {
           'Days a found item remains visible in public catalogs before auto-archiving (0 = never expire)'
         ]
       );
+      await query('CREATE INDEX IF NOT EXISTS idx_item_photos_found_primary ON item_photos (found_item_id, is_primary) WHERE found_item_id IS NOT NULL');
+      await query('CREATE INDEX IF NOT EXISTS idx_item_photos_lost_primary ON item_photos (lost_report_id, is_primary) WHERE lost_report_id IS NOT NULL');
+      await query('CREATE INDEX IF NOT EXISTS idx_found_items_status_created ON found_items (status, created_at DESC)');
+      await query('CREATE INDEX IF NOT EXISTS idx_lost_reports_status_created ON lost_reports (status, created_at DESC)');
+      await query('CREATE INDEX IF NOT EXISTS idx_chat_permissions_item_owner ON chat_permissions (found_item_id, owner_id)');
+      await query('CREATE INDEX IF NOT EXISTS idx_messages_unread ON messages (conversation_id, is_read, sender_id)');
+      await query('CREATE INDEX IF NOT EXISTS idx_conversations_participants ON conversations (finder_id, owner_id)');
+      await query('CREATE INDEX IF NOT EXISTS idx_notifications_user_unread ON notifications (user_id, is_read, created_at DESC)');
+      await query('CREATE INDEX IF NOT EXISTS idx_claim_proofs_claim_id ON claim_proofs (claim_id)');
+      await query('CREATE INDEX IF NOT EXISTS idx_disputes_claim_status ON disputes (claim_id, status)');
+      await query('CREATE INDEX IF NOT EXISTS idx_location_requests_item_requester ON location_requests (found_item_id, requester_id, created_at DESC)');
+      await query('CREATE INDEX IF NOT EXISTS idx_audit_logs_created_at ON audit_logs (created_at DESC)');
     })().catch((err) => {
       setupPromise = null;
       throw err;
