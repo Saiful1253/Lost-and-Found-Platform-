@@ -132,7 +132,9 @@ const createFoundItem = async (req, res, next) => {
       return next(new AppError('Item title is required', 400));
     }
 
-    const photoFile = (req.files && req.files.photo && req.files.photo[0]) || req.file || null;
+    const photoFiles = (req.files && Array.isArray(req.files.photo) && req.files.photo.length)
+      ? req.files.photo
+      : (req.file ? [req.file] : []);
     const docFile = (req.files && req.files.verification_doc && req.files.verification_doc[0]) || null;
     const cleanPrivateNote = private_verification_note ? String(private_verification_note).trim() : '';
 
@@ -162,14 +164,19 @@ const createFoundItem = async (req, res, next) => {
 
       const createdItem = itemRes.rows[0];
 
-      if (photoFile) {
-        const photoUrl = `/uploads/${photoFile.filename}`;
-        await client.query(
-          `INSERT INTO item_photos (found_item_id, photo_url, is_primary)
-           VALUES ($1, $2, TRUE)`,
-          [createdItem.id, photoUrl]
-        );
-        createdItem.primary_photo_url = photoUrl;
+      if (photoFiles.length > 0) {
+        const uploadedPhotos = [];
+        for (let idx = 0; idx < photoFiles.length; idx += 1) {
+          const photoUrl = `/uploads/${photoFiles[idx].filename}`;
+          await client.query(
+            `INSERT INTO item_photos (found_item_id, photo_url, is_primary)
+             VALUES ($1, $2, $3)`,
+            [createdItem.id, photoUrl, idx === 0]
+          );
+          uploadedPhotos.push(photoUrl);
+        }
+        createdItem.primary_photo_url = uploadedPhotos[0];
+        createdItem.photos = uploadedPhotos;
       }
 
       return createdItem;
