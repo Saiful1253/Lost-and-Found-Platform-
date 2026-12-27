@@ -33,6 +33,8 @@ async function startServer() {
       console.log(`💓 Health Check: http://localhost:${PORT}/api/v1/health`);
       console.log(`===============================================`);
     });
+    server.keepAliveTimeout = 65000;
+    server.headersTimeout = 66000;
 
     // Graceful Shutdown
     const shutdown = async (signal) => {
@@ -48,6 +50,12 @@ async function startServer() {
 
     process.on('SIGTERM', () => shutdown('SIGTERM'));
     process.on('SIGINT', () => shutdown('SIGINT'));
+    process.on('unhandledRejection', (reason) => {
+      console.error('[Unhandled Rejection]:', reason && reason.stack ? reason.stack : reason);
+    });
+    process.on('uncaughtException', (error) => {
+      console.error('[Uncaught Exception]:', error && error.stack ? error.stack : error);
+    });
 
   } catch (error) {
     console.error('[Startup Error] Failed to start server:', error.message);
