@@ -36,7 +36,7 @@ if (!requireAdminAuth()) { /* redirected to login */ } else {
 
   function initMap() {
     if (map) return;
-    map = L.map('map', { zoomControl: true }).setView(DEFAULT_CENTER, 12);
+    map = L.map('map', { zoomControl: true, preferCanvas: true }).setView(DEFAULT_CENTER, 12);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'
@@ -46,7 +46,7 @@ if (!requireAdminAuth()) { /* redirected to login */ } else {
 
   function initLiveUserMap() {
     if (liveUserMap || typeof L === 'undefined') return;
-    liveUserMap = L.map('liveUserMap', { zoomControl: true }).setView(LIVE_MAP_CENTER, LIVE_MAP_ZOOM);
+    liveUserMap = L.map('liveUserMap', { zoomControl: true, preferCanvas: true }).setView(LIVE_MAP_CENTER, LIVE_MAP_ZOOM);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'
@@ -225,6 +225,8 @@ if (!requireAdminAuth()) { /* redirected to login */ } else {
       setApiStatus('Map library missing', true);
     }
 
+    const livePromise = loadLiveLocations(); // run in parallel with map-points
+
     try {
       const res = await apiRequest('/admin/map-points');
       points = res.data || { found: [], lost: [] };
@@ -243,7 +245,7 @@ if (!requireAdminAuth()) { /* redirected to login */ } else {
       setApiStatus('API Error', true);
       showToast(e.message, true);
     }
-    loadLiveLocations(); // non-blocking
+    await livePromise;
   }
 
   window.locatePoint = locatePoint;
