@@ -44,9 +44,6 @@
     if (isFinder) {
       actions += '<button type="button" class="btn btn-ghost btn-sm" data-action="view" data-id="' + item.id + '">View</button>';
     }
-    if (item.status !== 'removed') {
-      actions += '<button type="button" class="btn btn-danger btn-sm" data-action="delete" data-id="' + item.id + '">Delete</button>';
-    }
     actions += '</div>';
 
     return '<tr>' +
@@ -120,19 +117,6 @@
         restore();
       }
       return;
-    }
-
-    if (action === 'delete') {
-      if (!confirm('Delete this ' + noun + ' permanently? This cannot be undone.')) return;
-      var restoreDelete = ui.setBusy(button, 'Deleting…');
-      try {
-        var res = await api.apiRequest(apiPath + '/' + id, { method: 'DELETE' });
-        ui.toast(res.message || 'Deleted.');
-        load();
-      } catch (error) {
-        ui.toast(error.message, true);
-        restoreDelete();
-      }
     }
   });
 
