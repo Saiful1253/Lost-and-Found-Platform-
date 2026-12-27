@@ -2,6 +2,7 @@ require('dotenv').config();
 const app = require('./app');
 const { query, pool } = require('./config/db');
 const { closeAll: closeLiveClients } = require('./realtime/eventHub');
+const { ensureFoundVisibilitySetup, archiveExpiredFoundItems } = require('./utils/foundVisibility');
 
 const PORT = process.env.PORT || 5000;
 
@@ -10,6 +11,19 @@ async function startServer() {
     // Test PostgreSQL database connection
     const res = await query('SELECT NOW() as db_time, current_database() as db_name;');
     console.log(`[Database] Connected to PostgreSQL: ${res.rows[0].db_name} at ${res.rows[0].db_time}`);
+
+    await ensureFoundVisibilitySetup();
+    const initialArchived = await archiveExpiredFoundItems();
+    if (initialArchived > 0) {
+      console.log(`[Visibility] Auto-archived ${initialArchived} expired found item(s) on startup.`);
+    }
+
+    const expiryTimer = setInterval(() => {
+      archiveExpiredFoundItems().catch((err) => {
+        console.error('[Visibility] Auto-archive error:', err.message);
+      });
+    }, 5 * 60 * 1000);
+    if (typeof expiryTimer.unref === 'function') expiryTimer.unref();
 
     const server = app.listen(PORT, () => {
       console.log(`===============================================`);
