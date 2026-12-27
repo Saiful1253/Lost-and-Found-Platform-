@@ -3,10 +3,18 @@ let claimRows = [];
 const viewedVerificationDocs = new Map();
 const foundItemId = new URLSearchParams(location.search).get('found_item_id');
 async function loadPageData(){
-  const params = new URLSearchParams({ limit: '300' });
+  const params = new URLSearchParams({ limit: '100' });
   if (foundItemId && /^[1-9]\d*$/.test(foundItemId)) params.set('found_item_id', foundItemId);
   const endpoint = '/admin/claims?' + params.toString();
-  if (!peekAdminPageCache(endpoint)) setApiStatus('Loading...');
+  const warm = peekAdminPageCache(endpoint);
+  if (warm && Array.isArray(warm.data)) {
+    claimRows = warm.data;
+    renderClaims();
+  } else if (!claimRows.length) {
+    setApiStatus('Loading...');
+    document.getElementById('claimsTableBody').innerHTML =
+      '<tr><td colspan="10" class="muted">Loading claims…</td></tr>';
+  }
   try {
     const res = await apiRequest(endpoint);
     claimRows = res.data || [];
