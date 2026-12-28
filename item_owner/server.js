@@ -47,9 +47,16 @@ http
       const isAsset = ext === '.js' || ext === '.css';
       const headers = {
         'Content-Type': type,
-        'Cache-Control': (isHtml || isAsset) ? 'no-cache' : 'public, max-age=86400',
-        'Vary': 'Accept-Encoding'
+        'Cache-Control': isHtml ? 'no-store, no-cache, must-revalidate, private' : (isAsset ? 'no-cache' : 'public, max-age=86400'),
+        'Vary': 'Accept-Encoding',
+        'X-Content-Type-Options': 'nosniff',
+        'X-Frame-Options': 'SAMEORIGIN',
+        'Referrer-Policy': 'strict-origin-when-cross-origin'
       };
+      if (isHtml) {
+        headers['Pragma'] = 'no-cache';
+        headers['Expires'] = '0';
+      }
       const accept = String(req.headers['accept-encoding'] || '');
       const compressible = /^(text\/|application\/(javascript|json|svg\+xml))/.test(type);
       if (compressible && accept.includes('gzip') && data.length > 1024) {
