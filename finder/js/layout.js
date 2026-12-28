@@ -6,6 +6,25 @@
   var auth = global.LLAuth;
   var panel = global.LL_PANEL || {};
 
+  // Point cross-panel links at deployed Vercel origins (leave localhost dev intact).
+  (function fixCrossPanelLinks() {
+    var panels = global.LL_PANELS;
+    if (!panels) return;
+    var map = {
+      'http://localhost:5500': panels.admin,
+      'http://localhost:5501': panels.finder,
+      'http://localhost:5502': panels.item_owner
+    };
+    document.querySelectorAll('a[href^="http://localhost:550"]').forEach(function (a) {
+      for (var from in map) {
+        if (a.getAttribute('href').indexOf(from) === 0 && map[from]) {
+          a.setAttribute('href', a.getAttribute('href').replace(from, map[from]));
+          break;
+        }
+      }
+    });
+  })();
+
   var THEME_KEY = 'lostlink_theme';
 
   function getSavedTheme() {
