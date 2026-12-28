@@ -94,7 +94,7 @@ function renderTopbarAvatar(user) {
     topbarRight.appendChild(avatarEl);
   }
   if (user && user.avatar_url) {
-    const src = user.avatar_url.startsWith('/uploads') ? `http://localhost:5000${user.avatar_url}` : user.avatar_url;
+    const src = user.avatar_url.startsWith('/uploads') ? `${API_ORIGIN}${user.avatar_url}` : user.avatar_url;
     avatarEl.innerHTML = `<img src="${esc(src)}" alt="Profile" style="width:100%;height:100%;object-fit:cover;display:block;" />`;
   } else {
     const initials = (user && user.full_name ? user.full_name : 'A').trim().charAt(0).toUpperCase();
