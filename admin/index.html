@@ -125,7 +125,7 @@
         <h1>Welcome Back, Admin</h1>
         <p class="ll-subtitle">Sign in to access your administration dashboard.</p>
 
-        <form id="adminLoginForm">
+        <form id="adminLoginForm" autocomplete="off">
           <div class="ll-field">
             <label for="email">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -134,7 +134,7 @@
               </svg>
               Admin Email
             </label>
-            <input type="email" id="email" placeholder="Enter your admin email" required />
+            <input type="email" id="email" autocomplete="off" placeholder="Enter your admin email" required />
           </div>
 
           <div class="ll-field">
@@ -146,7 +146,7 @@
               Password
             </label>
             <div class="ll-pw-wrap">
-              <input type="password" id="password" placeholder="Enter your password" required />
+              <input type="password" id="password" autocomplete="new-password" placeholder="Enter your password" required />
               <button type="button" class="ll-eye-btn" id="togglePw" aria-label="Toggle password visibility">
                 <svg id="eyeIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
@@ -256,20 +256,78 @@
 
     // A reset link must open the reset form even if an admin is already logged in.
     const hasResetLink = new URLSearchParams(window.location.search).get('reset');
-    const existing = getAdminUser();
-    if (!hasResetLink && existing && existing.role === 'admin' && getAdminToken()) {
-      window.location.href = './overview.html';
+    function isBackForwardNav(event) {
+      if (event && event.persisted) return true;
+      try {
+        const nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+        if (nav && nav.type === 'back_forward') return true;
+      } catch (_) {}
+      return !!(performance && performance.navigation && performance.navigation.type === 2);
     }
 
-    // Remember email if previously saved
-    const savedEmail = localStorage.getItem('lostlink_admin_remember_email');
-    if (savedEmail) {
-      document.getElementById('email').value = savedEmail;
-      document.getElementById('rememberMe').checked = true;
+    function redirectIfAdminLoggedIn(event) {
+      if (isBackForwardNav(event)) {
+        clearAdminAuth();
+        return false;
+      }
+      const existing = getAdminUser();
+      if (!hasResetLink && existing && existing.role === 'admin' && getAdminToken()) {
+        window.location.replace('./overview.html');
+        return true;
+      }
+      return false;
     }
+
+    const emailInput = document.getElementById('email');
+    const pwInput = document.getElementById('password');
+    const rememberCheckbox = document.getElementById('rememberMe');
+
+    function clearSensitiveFields(clearEmailAlways = false) {
+      if (pwInput) {
+        pwInput.value = '';
+        pwInput.type = 'password';
+      }
+      const newPw = document.getElementById('newPassword');
+      const confirmPw = document.getElementById('confirmPassword');
+      if (newPw) newPw.value = '';
+      if (confirmPw) confirmPw.value = '';
+      if (emailInput && (clearEmailAlways || !rememberCheckbox || !rememberCheckbox.checked)) {
+        emailInput.value = '';
+      }
+    }
+
+    const backForwardOnLoad = isBackForwardNav();
+    if (backForwardOnLoad) {
+      clearAdminAuth();
+      clearSensitiveFields(true);
+    } else {
+      redirectIfAdminLoggedIn();
+      const savedEmail = localStorage.getItem('lostlink_admin_remember_email');
+      if (savedEmail) {
+        emailInput.value = savedEmail;
+        rememberCheckbox.checked = true;
+      } else {
+        clearSensitiveFields(true);
+      }
+    }
+
+    window.addEventListener('pageshow', (event) => {
+      if (isBackForwardNav(event)) {
+        clearAdminAuth();
+        clearSensitiveFields(true);
+        return;
+      }
+      if (redirectIfAdminLoggedIn(event)) return;
+      clearSensitiveFields();
+      const remembered = localStorage.getItem('lostlink_admin_remember_email');
+      if (remembered) {
+        emailInput.value = remembered;
+        rememberCheckbox.checked = true;
+      }
+    });
+    window.addEventListener('pagehide', () => clearSensitiveFields(true));
 
     // Password show/hide toggle
-    const pwInput = document.getElementById('password');
     document.getElementById('togglePw').addEventListener('click', () => {
       const isHidden = pwInput.type === 'password';
       pwInput.type = isHidden ? 'text' : 'password';
@@ -313,6 +371,7 @@
             }
           } catch (_) {}
         }
+        clearSensitiveFields(true);
         window.location.href = './overview.html';
       } catch (err) {
         errorMsg.textContent = err.message;
