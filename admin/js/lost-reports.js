@@ -63,7 +63,7 @@ if (!requireAdminAuth()) {
   function mediaUrl(url) {
     if (!url) return '';
     if (/^https?:\/\//i.test(url)) return url;
-    if (url.charAt(0) === '/') return `http://localhost:5000${url}`;
+    if (url.charAt(0) === '/') return `${API_ORIGIN}${url}`;
     return '';
   }
 
