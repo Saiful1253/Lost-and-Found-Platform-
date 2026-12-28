@@ -33,10 +33,11 @@
   if (!grid) return;
 
   if (panelSwitchBtn) {
-    var targetPort = panel.role === 'finder' ? '5502' : '5501';
+    var targetKey = panel.role === 'finder' ? 'item_owner' : 'finder';
     var targetPanel = panel.role === 'finder' ? 'Item owner' : 'Finder';
-    panelSwitchBtn.href = location.protocol + '//' + (location.hostname || 'localhost') +
-      ':' + targetPort + '/index.html';
+    var targetOrigin = (global.LL_PANELS && global.LL_PANELS[targetKey]) ||
+      (location.protocol + '//' + (location.hostname || 'localhost') + ':' + (targetKey === 'item_owner' ? '5502' : '5501'));
+    panelSwitchBtn.href = targetOrigin + '/index.html';
     panelSwitchBtn.textContent = targetPanel + ' catalog';
     panelSwitchBtn.setAttribute('aria-label', 'Switch to ' + targetPanel + ' catalog');
   }
