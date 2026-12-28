@@ -17,11 +17,58 @@
     validate.showError(id, message);
   }
 
+  function isBackForwardNav(event) {
+    if (event && event.persisted) return true;
+    try {
+      var nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+      if (nav && nav.type === 'back_forward') return true;
+    } catch (_) {}
+    return !!(performance && performance.navigation && performance.navigation.type === 2);
+  }
+
+  function clearSensitiveAuthInputs() {
+    var forms = document.querySelectorAll('.auth-card form');
+    forms.forEach(function (f) {
+      try { f.reset(); } catch (_) {}
+      f.querySelectorAll('input').forEach(function (input) {
+        if (input.type !== 'hidden' && input.type !== 'submit' && input.type !== 'button') {
+          input.value = '';
+        }
+      });
+    });
+    var pw = document.getElementById('signinPassword');
+    if (pw) pw.type = 'password';
+    var toggle = document.getElementById('signinPasswordToggle');
+    if (toggle) {
+      toggle.setAttribute('aria-pressed', 'false');
+      toggle.setAttribute('aria-label', 'Show password');
+      toggle.title = 'Show password';
+    }
+  }
+
   function finishAuth(user, token) {
+    clearSensitiveAuthInputs();
     api.setSession(user, token);
     var target = next || panel.dashboardPage || 'index.html';
-    location.replace(target);
+    location.href = target;
   }
+
+  global.addEventListener('pagehide', clearSensitiveAuthInputs);
+  global.addEventListener('pageshow', function (event) {
+    if (isBackForwardNav(event)) {
+      api.clearSession();
+      clearSensitiveAuthInputs();
+      return;
+    }
+    if (page === 'signin' || page === 'signup') {
+      var activeSession = api.getSession();
+      if (activeSession && activeSession.user.role === panel.role) {
+        location.replace(next || panel.dashboardPage);
+        return;
+      }
+    }
+    clearSensitiveAuthInputs();
+  });
 
   function roleMismatchMessage() {
     return 'This is the ' + (panel.panelLabel || 'user') + ' panel. Please use the ' +
@@ -30,10 +77,15 @@
 
   /* ---------------- Sign in ---------------- */
   if (page === 'signin') {
-    var existing = api.getSession();
-    if (existing && existing.user.role === panel.role) {
-      location.replace(next || panel.dashboardPage);
-      return;
+    if (isBackForwardNav()) {
+      api.clearSession();
+      clearSensitiveAuthInputs();
+    } else {
+      var existing = api.getSession();
+      if (existing && existing.user.role === panel.role) {
+        location.replace(next || panel.dashboardPage);
+        return;
+      }
     }
 
     var form = document.getElementById('signinForm');
