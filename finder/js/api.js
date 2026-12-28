@@ -4,8 +4,9 @@
   'use strict';
 
   var panel = global.LL_PANEL || {};
-  var API_ORIGIN = 'http://localhost:5000';
-  var API_BASE = API_ORIGIN + '/api/v1';
+  var isLocal = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+  var API_ORIGIN = isLocal ? 'http://localhost:5000' : (window.LL_API_ORIGIN || 'https://lostlink-api-eight.vercel.app');
+  var API_BASE = (window.LL_API_BASE || (API_ORIGIN + '/api/v1')).replace(/\/$/, '');
   var API_REQUEST_TIMEOUT_MS = 20000;
   var API_CACHE_PREFIX = 'lostlink_api_cache_v1_' + (panel.role || 'finder') + '_';
   var API_CACHE_MAX_AGE_MS = 10 * 60 * 1000;
