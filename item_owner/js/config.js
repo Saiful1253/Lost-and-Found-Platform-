@@ -16,3 +16,17 @@ window.LL_PANEL = {
   claimsPage: 'claims.html',
   claimsLabel: 'My claims'
 };
+
+/* Cross-panel origins: local dev ports vs deployed Vercel URLs. */
+window.LL_PANELS = (function () {
+  var isLocal = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+  return isLocal ? {
+    admin: 'http://localhost:5500',
+    finder: 'http://localhost:5501',
+    item_owner: 'http://localhost:5502'
+  } : {
+    admin: 'https://lostlink-admin-lilac.vercel.app',
+    finder: 'https://lostlink-finder.vercel.app',
+    item_owner: 'https://lostlink-item-owner.vercel.app'
+  };
+})();
