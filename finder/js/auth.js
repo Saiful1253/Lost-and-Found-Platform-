@@ -19,8 +19,11 @@
     return safeNext(params.get('next'));
   }
 
+  var requiredRoles = null;
+
   function goSignIn(next) {
-    location.href = 'signin.html?next=' + encodeURIComponent(next || api.currentPage());
+    try { document.documentElement.style.visibility = 'hidden'; } catch (_) {}
+    location.replace('signin.html?next=' + encodeURIComponent(next || api.currentPage()));
   }
 
   function goSignUp(next) {
@@ -32,16 +35,17 @@
    * Returns the session or redirects and returns null.
    */
   function requireRole(roles) {
+    requiredRoles = roles || [];
     var session = api.getSession();
     if (!session) { goSignIn(); return null; }
 
     if (roles && roles.length && roles.indexOf(session.user.role) === -1) {
       if (panel.role === 'finder' && session.user.role === 'item_owner') {
-        location.href = 'http://localhost:5502/index.html';
+        location.replace('http://localhost:5502/index.html');
       } else if (panel.role === 'item_owner' && session.user.role === 'finder') {
-        location.href = 'http://localhost:5501/index.html';
+        location.replace('http://localhost:5501/index.html');
       } else {
-        location.href = 'index.html';
+        location.replace('index.html');
       }
       return null;
     }
@@ -49,11 +53,30 @@
     return session;
   }
 
+  global.addEventListener('pageshow', function () {
+    if (requiredRoles !== null) {
+      requireRole(requiredRoles);
+    }
+  });
+
+  global.addEventListener('pagehide', function () {
+    document.querySelectorAll('input[type="password"]').forEach(function (input) {
+      input.value = '';
+    });
+  });
+
+  global.addEventListener('storage', function (event) {
+    if (requiredRoles === null) return;
+    if (!event.key || event.key.indexOf('_token') !== -1 || event.key.indexOf('_user') !== -1) {
+      if (!api.getSession()) goSignIn();
+    }
+  });
+
   function isLoggedIn() { return !!api.getSession(); }
 
   async function logout() {
     await api.clearSession();
-    location.href = 'index.html';
+    location.replace('index.html');
   }
 
   global.LLAuth = {
