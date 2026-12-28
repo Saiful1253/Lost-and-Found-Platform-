@@ -83,8 +83,12 @@ app.get('/', (req, res) => {
   });
 });
 
-// API Routes
-app.use('/api/v1', apiRoutes);
+// API Routes (never cache sensitive API responses in browser/proxy caches)
+app.use('/api/v1', (req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+  res.setHeader('Pragma', 'no-cache');
+  next();
+}, apiRoutes);
 
 // 404 Handler for undefined routes
 app.use(notFoundHandler);
