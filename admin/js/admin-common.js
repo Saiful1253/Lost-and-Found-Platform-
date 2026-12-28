@@ -48,11 +48,45 @@
   window.addEventListener('resize', () => { if (window.innerWidth > 900) setOpen(false); });
 })();
 
+let _adminAuthRequired = false;
+
+function hasValidAdminSession() {
+  const user = getAdminUser();
+  return !!(user && user.role === 'admin' && getAdminToken());
+}
+
+function redirectToAdminLogin() {
+  try { document.documentElement.style.visibility = 'hidden'; } catch (_) {}
+  window.location.replace('./index.html');
+}
+
+function clearAdminPasswordInputs() {
+  document.querySelectorAll('input[type="password"]').forEach((input) => {
+    input.value = '';
+  });
+}
+
+window.addEventListener('pageshow', () => {
+  if (_adminAuthRequired && !hasValidAdminSession()) {
+    redirectToAdminLogin();
+  }
+});
+
+window.addEventListener('pagehide', clearAdminPasswordInputs);
+
+window.addEventListener('storage', (event) => {
+  if (!_adminAuthRequired) return;
+  if (event.key === 'lostlink_admin_token' || event.key === 'lostlink_admin_user' || event.key === null) {
+    if (!hasValidAdminSession()) redirectToAdminLogin();
+  }
+});
+
 function requireAdminAuth() {
+  _adminAuthRequired = true;
   const user = getAdminUser();
   if (!user || user.role !== 'admin' || !getAdminToken()) {
     setApiStatus('Login required', true);
-    window.location.href = './index.html';
+    redirectToAdminLogin();
     return null;
   }
   const nameEl = document.getElementById('adminName');
