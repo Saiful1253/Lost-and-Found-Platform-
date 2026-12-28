@@ -1,6 +1,5 @@
 if (!requireAdminAuth()) { /* redirected to login */ } else {
 
-const API_ORIGIN = API_BASE.replace(/\/api\/v1\/?$/, '');
 let profile = null;
 
 function avatarUrl(url) {
