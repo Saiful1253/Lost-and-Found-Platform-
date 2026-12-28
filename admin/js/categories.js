@@ -28,7 +28,7 @@ if (!requireAdminAuth()) {
       return `<img class="category-icon-image" src="${esc(iconUrl)}" alt="" loading="lazy" />`;
     }
     if (iconUrl.startsWith('/uploads/')) {
-      return `<img class="category-icon-image" src="http://localhost:5000${esc(iconUrl)}" alt="" loading="lazy" />`;
+      return `<img class="category-icon-image" src="${API_ORIGIN}${esc(iconUrl)}" alt="" loading="lazy" />`;
     }
     return `<span class="category-icon" aria-hidden="true">${esc(String(category.name || '?').trim().charAt(0).toUpperCase())}</span>`;
   }
