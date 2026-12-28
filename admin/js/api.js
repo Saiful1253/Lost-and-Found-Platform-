@@ -1,4 +1,6 @@
-const API_BASE = 'http://localhost:5000/api/v1';
+const _isLocalAdmin = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+const API_BASE = (window.LL_API_BASE || (_isLocalAdmin ? 'http://localhost:5000/api/v1' : 'https://lostlink-api-eight.vercel.app/api/v1')).replace(/\/$/, '');
+const API_ORIGIN = API_BASE.replace(/\/api\/v1\/?$/, '');
 let adminLiveStarted = false;
 let adminLiveController = null;
 const ADMIN_CACHE_PREFIX = 'lostlink_admin_page_cache_v2:';
