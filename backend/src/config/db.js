@@ -1,7 +1,15 @@
 const { Pool } = require('pg');
 require('dotenv').config();
 
-const pool = new Pool({
+const connectionString = process.env.DATABASE_URL || process.env.POSTGRES_URL || process.env.POSTGRES_PRISMA_URL;
+const pool = new Pool(connectionString ? {
+  connectionString,
+  ssl: process.env.DB_SSL === 'false' ? false : { rejectUnauthorized: false },
+  max: parseInt(process.env.DB_POOL_MAX || '10', 10),
+  idleTimeoutMillis: 30000,
+  connectionTimeoutMillis: 10000,
+  statement_timeout: 15000,
+} : {
   host: process.env.DB_HOST || 'localhost',
   port: parseInt(process.env.DB_PORT || '5432', 10),
   database: process.env.DB_NAME || 'lostlink_db',
