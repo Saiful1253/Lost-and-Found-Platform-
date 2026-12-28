@@ -63,4 +63,9 @@ async function startServer() {
   }
 }
 
-startServer();
+// When imported as a serverless function (Vercel), don't start a listener.
+if (require.main === module) {
+  startServer();
+}
+
+module.exports = app;
