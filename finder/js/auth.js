@@ -41,9 +41,9 @@
 
     if (roles && roles.length && roles.indexOf(session.user.role) === -1) {
       if (panel.role === 'finder' && session.user.role === 'item_owner') {
-        location.replace('http://localhost:5502/index.html');
+        location.replace((global.LL_PANELS.item_owner || 'http://localhost:5502') + '/index.html');
       } else if (panel.role === 'item_owner' && session.user.role === 'finder') {
-        location.replace('http://localhost:5501/index.html');
+        location.replace((global.LL_PANELS.finder || 'http://localhost:5501') + '/index.html');
       } else {
         location.replace('index.html');
       }
