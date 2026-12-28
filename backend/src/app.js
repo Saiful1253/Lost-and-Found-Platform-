@@ -23,7 +23,14 @@ const allowedOrigins = String(process.env.CLIENT_ORIGIN || '*')
   .filter(Boolean);
 
 app.use(cors({
-  origin: allowedOrigins.includes('*') ? '*' : allowedOrigins,
+  origin: function (origin, cb) {
+    if (!origin) return cb(null, true); // server-to-server / curl
+    if (allowedOrigins.includes('*')) return cb(null, true);
+    if (allowedOrigins.includes(origin)) return cb(null, true);
+    // allow Vercel preview/prod deployments automatically
+    if (/\.vercel\.app$/.test(new URL(origin).hostname)) return cb(null, true);
+    return cb(null, false);
+  },
   credentials: true
 }));
 
