@@ -21,13 +21,17 @@ function saveAdminAuth(token, user) {
   localStorage.setItem('lostlink_admin_user', JSON.stringify(user));
 }
 
-function adminLogout() {
+function clearAdminAuth() {
   if (adminLiveController) adminLiveController.abort();
   clearAdminPageCache();
   try {
     localStorage.removeItem('lostlink_admin_token');
     localStorage.removeItem('lostlink_admin_user');
   } catch (_) {}
+}
+
+function adminLogout() {
+  clearAdminAuth();
   window.location.replace('./index.html');
 }
 
