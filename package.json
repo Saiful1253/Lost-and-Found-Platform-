@@ -6,6 +6,7 @@
     "dev": "node scripts/dev.js",
     "stop": "node scripts/stop.js",
     "dev:backend": "npm --prefix backend run start",
-    "dev:admin": "node admin/server.js"
+    "dev:admin": "node admin/server.js",
+    "postinstall": "npm --prefix backend install"
   }
 }
