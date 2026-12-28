@@ -19,18 +19,18 @@
       <h1>Create an item owner account</h1>
       <p class="sub">Lost something? Sign up to report it, browse found items and submit claims.</p>
 
-      <form id="signupForm" novalidate>
+      <form id="signupForm" autocomplete="off" novalidate>
         <div class="form-group">
           <label for="signupName">Full name</label>
-          <input type="text" id="signupName" autocomplete="name" placeholder="Your full name" required>
+          <input type="text" id="signupName" autocomplete="off" placeholder="Your full name" required>
         </div>
         <div class="form-group mt-1">
           <label for="signupEmail">Email</label>
-          <input type="email" id="signupEmail" autocomplete="email" placeholder="you@example.com" required>
+          <input type="email" id="signupEmail" autocomplete="off" placeholder="you@example.com" required>
         </div>
         <div class="form-group mt-1">
           <label for="signupPhone">Phone <span class="muted small">(optional)</span></label>
-          <input type="tel" id="signupPhone" autocomplete="tel" placeholder="+880…">
+          <input type="tel" id="signupPhone" autocomplete="off" placeholder="+880…">
         </div>
         <div class="form-group mt-1">
           <label for="signupPassword">Password</label>
