@@ -270,6 +270,7 @@
             method: 'PATCH', body: { status: status, review_note: note || null }
           });
           ui.toast('Claim marked as ' + status + '. The owner was notified.');
+          reviewForm.reset();
           await loadDetail(claim.id);
           await load();
         } catch (error) {
@@ -300,6 +301,7 @@
         try {
           await api.apiRequest('/claims/' + claim.id + '/proofs', { method: 'POST', body: form });
           ui.toast('Proof uploaded.');
+          proofForm.reset();
           await loadDetail(claim.id);
           await load();
         } catch (error) {
@@ -326,6 +328,7 @@
             method: 'POST', body: { reason: reason }
           });
           ui.toast('Dispute opened for admin review.');
+          disputeForm.reset();
           await loadDetail(claim.id);
           await load();
         } catch (error) {
@@ -336,9 +339,57 @@
     }
   }
 
+  var renderedClaimId = null;
+
+  function captureDetailDraft(claimId) {
+    if (String(renderedClaimId) !== String(claimId)) return null;
+    var active = document.activeElement;
+    var activeId = active && detailEl.contains(active) ? active.id : null;
+    var selStart = activeId && typeof active.selectionStart === 'number' ? active.selectionStart : null;
+    var selEnd = activeId && typeof active.selectionEnd === 'number' ? active.selectionEnd : null;
+    var readVal = function (id) {
+      var el = document.getElementById(id);
+      return el ? el.value : null;
+    };
+    return {
+      activeId: activeId,
+      selStart: selStart,
+      selEnd: selEnd,
+      disputeReason: readVal('disputeReason'),
+      proofDescription: readVal('proofDescription'),
+      reviewNote: readVal('reviewNote'),
+      reviewStatus: readVal('reviewStatus')
+    };
+  }
+
+  function restoreDetailDraft(draft) {
+    if (!draft) return;
+    var writeVal = function (id, val) {
+      if (val === null || val === undefined) return;
+      var el = document.getElementById(id);
+      if (el) el.value = val;
+    };
+    writeVal('disputeReason', draft.disputeReason);
+    writeVal('proofDescription', draft.proofDescription);
+    writeVal('reviewNote', draft.reviewNote);
+    writeVal('reviewStatus', draft.reviewStatus);
+    if (draft.activeId) {
+      var active = document.getElementById(draft.activeId);
+      if (active && typeof active.focus === 'function') {
+        active.focus({ preventScroll: true });
+        if (draft.selStart !== null && typeof active.setSelectionRange === 'function') {
+          try { active.setSelectionRange(draft.selStart, draft.selEnd); } catch (_) {}
+        }
+      }
+    }
+  }
+
   function renderClaimDetail(claim) {
+    var draft = captureDetailDraft(claim.id);
+    renderedClaimId = claim.id;
     detailEl.innerHTML = detailHtml(claim);
     bindDetailForms(claim);
+    restoreDetailDraft(draft);
     Array.prototype.forEach.call(listEl.querySelectorAll('.claim-row'), function (row) {
       row.classList.toggle('claim-row-active', String(row.getAttribute('data-id')) === String(claim.id));
     });
