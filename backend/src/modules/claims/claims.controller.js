@@ -220,10 +220,15 @@ const getClaimProofs = async (req, res, next) => {
     }
 
     const result = await query(
-      `SELECT id, claim_id, file_url, file_type, description, uploaded_at
-       FROM claim_proofs
-       WHERE claim_id = $1
-       ORDER BY uploaded_at ASC`,
+      `SELECT cp.id, cp.claim_id, cp.file_url, cp.file_type, cp.description, cp.uploaded_at,
+              u.full_name AS uploaded_by_name,
+              u.email AS uploaded_by_email,
+              u.role::text AS uploaded_by_role
+       FROM claim_proofs cp
+       JOIN claims c ON c.id = cp.claim_id
+       JOIN users u ON u.id = c.claimant_id
+       WHERE cp.claim_id = $1
+       ORDER BY cp.uploaded_at ASC`,
       [claim_id]
     );
 
