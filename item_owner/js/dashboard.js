@@ -54,21 +54,25 @@
       ]);
 
       var items = results[0].data || [];
-      var notifications = results[1].data || [];
+      var notificationsRes = results[1] || {};
+      var notifications = notificationsRes.data || [];
       var claims = results[2].data || [];
       var conversations = results[3].data || [];
 
       var active = items.filter(function (item) { return item.status === 'active' || item.status === 'matched'; });
       var closed = items.filter(function (item) {
-        return ['returned', 'recovered', 'archived', 'removed'].includes(item.status);
+        return ['returned', 'recovered', 'closed', 'archived', 'removed'].includes(item.status);
       });
       var unread = notifications.filter(function (n) { return !n.is_read; });
+      var unreadCount = notificationsRes.meta && typeof notificationsRes.meta.unread_count === 'number'
+        ? notificationsRes.meta.unread_count
+        : unread.length;
       var unreadChat = conversations.reduce(function (sum, c) { return sum + Number(c.unread_count || 0); }, 0);
 
       setStat('statItems', items.length);
       setStat('statActive', active.length);
       setStat('statClosed', closed.length);
-      setStat('statUnread', unread.length);
+      setStat('statUnread', unreadCount);
       setStat('statClaims', claims.length);
       setStat('statPendingClaims', claims.filter(function (c) { return c.status === 'pending' || c.status === 'disputed'; }).length);
       setStat('statChats', conversations.length);
