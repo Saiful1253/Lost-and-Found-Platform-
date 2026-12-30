@@ -7,15 +7,26 @@ const { sendSuccess } = require('../../utils/response');
 const getMyNotifications = async (req, res, next) => {
   try {
     const userId = req.user.id;
-    const result = await query(
-      `SELECT * FROM notifications
-       WHERE user_id = $1
-       ORDER BY created_at DESC
-       LIMIT 50`,
-      [userId]
-    );
+    const [result, unreadRes] = await Promise.all([
+      query(
+        `SELECT * FROM notifications
+         WHERE user_id = $1
+         ORDER BY created_at DESC
+         LIMIT 50`,
+        [userId]
+      ),
+      query(
+        `SELECT COUNT(*)::int AS unread_count
+         FROM notifications
+         WHERE user_id = $1 AND NOT is_read`,
+        [userId]
+      )
+    ]);
 
-    return sendSuccess(res, { data: result.rows });
+    return sendSuccess(res, {
+      data: result.rows,
+      meta: { unread_count: unreadRes.rows[0] ? unreadRes.rows[0].unread_count : 0 }
+    });
   } catch (error) {
     next(error);
   }
