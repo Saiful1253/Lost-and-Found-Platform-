@@ -59,7 +59,7 @@ function renderPending(){
       <td>${userCell(c.user_name,c.user_email,c.user_role)}</td>
       <td>${userCell(c.finder_name,c.finder_email)}</td>
       <td class="muted">${c.verification_bundle
-        ? `<details><summary>Review statement and access reason</summary><p class="mt-1">${esc(c.detail)}</p></details>`
+        ? `<details><summary>Review statement and access reason</summary><p class="mt-1"><strong>Ownership statement:</strong> ${esc(c.statement || '-')}</p><p class="mt-1"><strong>Location access reason:</strong> ${esc(c.access_request_reason || '-')}</p></details>`
         : detailText(c.detail)}</td>
       <td>${fmtDate(c.created_at)}</td>
       <td class="actions-cell">${actions}</td>
