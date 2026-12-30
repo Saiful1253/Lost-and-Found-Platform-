@@ -22,6 +22,7 @@ function ensureFoundVisibilitySetup() {
       await query('ALTER TABLE lost_reports ADD COLUMN IF NOT EXISTS matched_found_item_id BIGINT REFERENCES found_items(id) ON DELETE SET NULL');
       await query('ALTER TABLE lost_reports ADD COLUMN IF NOT EXISTS matched_at TIMESTAMPTZ');
       await query("ALTER TABLE claims ADD COLUMN IF NOT EXISTS payment_status VARCHAR(30) NOT NULL DEFAULT 'not_requested'");
+      await query('ALTER TABLE claims ADD COLUMN IF NOT EXISTS access_request_reason TEXT');
       await query('ALTER TABLE claims ADD COLUMN IF NOT EXISTS payment_amount NUMERIC(10,2)');
       await query('ALTER TABLE claims ADD COLUMN IF NOT EXISTS payment_reference VARCHAR(120)');
       await query('ALTER TABLE claims ADD COLUMN IF NOT EXISTS payment_url TEXT');
