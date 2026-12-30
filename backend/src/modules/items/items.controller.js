@@ -315,7 +315,7 @@ const requestLocation = async (req, res, next) => {
         `SELECT id, status,
                 CASE WHEN reviewed_at IS NULL THEN 0
                      ELSE GREATEST(0, CEIL(EXTRACT(EPOCH FROM
-                       (reviewed_at + INTERVAL '20 seconds' - now()))))::int
+                       (reviewed_at + INTERVAL '10 seconds' - now()))))::int
                 END AS retry_after_seconds
          FROM location_requests
          WHERE found_item_id = $1 AND requester_id = $2
@@ -414,6 +414,7 @@ const requestOwnershipVerification = async (req, res, next) => {
   }
 
   try {
+    await ensureFoundVisibilitySetup();
     const submission = await withTransaction(async (client) => {
       const itemRes = await client.query(
         'SELECT id, finder_id, status, is_location_public FROM found_items WHERE id = $1 FOR UPDATE',
@@ -430,6 +431,10 @@ const requestOwnershipVerification = async (req, res, next) => {
 
       const existingClaim = await client.query(
         `SELECT c.id, c.status,
+          CASE WHEN c.reviewed_at IS NULL THEN 0
+               ELSE GREATEST(0, CEIL(EXTRACT(EPOCH FROM
+                 (c.reviewed_at + INTERVAL '10 seconds' - now()))))::int
+          END AS retry_after_seconds,
           (SELECT COUNT(*)::int FROM claim_proofs cp WHERE cp.claim_id = c.id) AS proof_count
          FROM claims c
          WHERE c.found_item_id = $1 AND c.claimant_id = $2
@@ -439,23 +444,48 @@ const requestOwnershipVerification = async (req, res, next) => {
       let claimId;
       if (existingClaim.rowCount > 0) {
         const claim = existingClaim.rows[0];
-        if (claim.status !== 'pending') {
+        if (claim.status === 'rejected') {
+          if (claim.retry_after_seconds > 0) {
+            throw new AppError(`You can request again in ${claim.retry_after_seconds} seconds`, 429);
+          }
+          claimId = claim.id;
+          await client.query('DELETE FROM claim_proofs WHERE claim_id = $1', [claimId]);
+          await client.query(
+            `UPDATE claims
+             SET statement = $1,
+                 access_request_reason = $2,
+                 status = 'pending',
+                 reviewed_by = NULL,
+                 reviewed_at = NULL,
+                 review_note = NULL,
+                 payment_status = 'not_requested',
+                 payment_amount = NULL,
+                 payment_reference = NULL,
+                 payment_url = NULL,
+                 payment_requested_at = NULL,
+                 paid_at = NULL,
+                 created_at = now(),
+                 updated_at = now()
+             WHERE id = $3`,
+            [statement, reason || null, claimId]
+          );
+        } else if (claim.status !== 'pending') {
           throw new AppError(`Your existing claim is ${claim.status} and cannot be resubmitted`, 409);
-        }
-        if (claim.proof_count > 0) {
+        } else if (claim.proof_count > 0) {
           throw new AppError('Your ownership verification request is already pending', 409);
+        } else {
+          claimId = claim.id;
+          await client.query(
+            'UPDATE claims SET statement = $1, access_request_reason = $2, updated_at = now() WHERE id = $3',
+            [statement, reason || null, claimId]
+          );
         }
-        claimId = claim.id;
-        await client.query(
-          'UPDATE claims SET statement = $1, updated_at = now() WHERE id = $2',
-          [statement, claimId]
-        );
       } else {
         const createdClaim = await client.query(
-          `INSERT INTO claims (found_item_id, claimant_id, statement)
-           VALUES ($1, $2, $3)
+          `INSERT INTO claims (found_item_id, claimant_id, statement, access_request_reason)
+           VALUES ($1, $2, $3, $4)
            RETURNING id`,
-          [foundItemId, ownerId, statement]
+          [foundItemId, ownerId, statement, reason || null]
         );
         claimId = createdClaim.rows[0].id;
       }
@@ -492,7 +522,7 @@ const requestOwnershipVerification = async (req, res, next) => {
         `SELECT id, status,
           CASE WHEN reviewed_at IS NULL THEN 0
                ELSE GREATEST(0, CEIL(EXTRACT(EPOCH FROM
-                 (reviewed_at + INTERVAL '20 seconds' - now()))))::int
+                 (reviewed_at + INTERVAL '10 seconds' - now()))))::int
           END AS retry_after_seconds
          FROM location_requests
          WHERE found_item_id = $1 AND requester_id = $2
@@ -507,7 +537,14 @@ const requestOwnershipVerification = async (req, res, next) => {
         );
       } else if (locationRequest.rowCount > 0) {
         const request = locationRequest.rows[0];
-        if (['rejected', 'expired'].includes(request.status) && !item.is_location_public) {
+        if (request.status === 'pending' && !item.is_location_public) {
+          await client.query(
+            `UPDATE location_requests
+             SET reason = $1, updated_at = now()
+             WHERE id = $2`,
+            [reason || null, request.id]
+          );
+        } else if (['rejected', 'expired'].includes(request.status) && !item.is_location_public) {
           if (request.retry_after_seconds > 0) {
             throw new AppError(`You can request again in ${request.retry_after_seconds} seconds`, 429);
           }
@@ -568,16 +605,38 @@ const getFoundItemById = async (req, res, next) => {
          fi.title, fi.description, fi.date_found, fi.status,
          fi.is_location_public, fi.created_at,
          (fi.finder_id = $2) AS is_own,
+         (
+           fi.finder_id = $2
+           OR EXISTS (
+             SELECT 1 FROM claims c
+             WHERE c.found_item_id = fi.id
+               AND c.claimant_id = $2
+               AND c.status = 'verified'
+           )
+         ) AS can_view_location,
          CASE WHEN fi.finder_id = $2 THEN fi.private_verification_note ELSE NULL END AS private_verification_note,
          CASE WHEN fi.finder_id = $2 THEN (fi.private_verification_doc_url IS NOT NULL) ELSE FALSE END AS has_private_verification_doc,
-         CASE WHEN fi.is_location_public OR fi.finder_id = $2 THEN fi.location_text END AS location_text,
+         CASE
+           WHEN fi.finder_id = $2
+             OR EXISTS (
+               SELECT 1 FROM claims c
+               WHERE c.found_item_id = fi.id
+                 AND c.claimant_id = $2
+                 AND c.status = 'verified'
+             )
+           THEN fi.location_text
+         END AS location_text,
          (SELECT lr.status::text FROM location_requests lr
            WHERE lr.found_item_id = fi.id AND lr.requester_id = $2
            ORDER BY lr.created_at DESC LIMIT 1) AS location_request_status,
-         (SELECT lr.reviewed_at + INTERVAL '20 seconds' FROM location_requests lr
+         (SELECT lr.reviewed_at + INTERVAL '10 seconds' FROM location_requests lr
            WHERE lr.found_item_id = fi.id AND lr.requester_id = $2
              AND lr.status IN ('rejected', 'expired') AND lr.reviewed_at IS NOT NULL
            ORDER BY lr.created_at DESC LIMIT 1) AS location_request_retry_at,
+         (SELECT c.reviewed_at + INTERVAL '10 seconds' FROM claims c
+           WHERE c.found_item_id = fi.id AND c.claimant_id = $2
+             AND c.status = 'rejected' AND c.reviewed_at IS NOT NULL
+           ORDER BY c.created_at DESC LIMIT 1) AS my_claim_retry_at,
          (SELECT c.id FROM claims c
            WHERE c.found_item_id = fi.id AND c.claimant_id = $2
            ORDER BY c.created_at DESC LIMIT 1) AS my_claim_id,
@@ -647,7 +706,16 @@ const getFoundItemLocation = async (req, res, next) => {
 
     const result = await query(
       `SELECT fi.id, fi.latitude::float8 AS latitude, fi.longitude::float8 AS longitude,
-              fi.is_location_public, (fi.finder_id = $2) AS is_own
+              fi.is_location_public, (fi.finder_id = $2) AS is_own,
+              (
+                fi.finder_id = $2
+                OR EXISTS (
+                  SELECT 1 FROM claims c
+                  WHERE c.found_item_id = fi.id
+                    AND c.claimant_id = $2
+                    AND c.status = 'verified'
+                )
+              ) AS can_view_location
        FROM found_items fi
        WHERE fi.id = $1 AND (fi.status <> 'removed' OR fi.finder_id = $2)
          AND (
@@ -662,8 +730,8 @@ const getFoundItemLocation = async (req, res, next) => {
     }
 
     const item = result.rows[0];
-    if (!item.is_own && !item.is_location_public) {
-      return next(new AppError('Exact location is hidden until an admin approves a location request', 403));
+    if (!item.can_view_location) {
+      return next(new AppError('Exact location is hidden until an admin verifies your ownership claim', 403));
     }
     if (item.latitude === null || item.longitude === null) {
       return next(new AppError('This listing has no saved map pin', 404));
