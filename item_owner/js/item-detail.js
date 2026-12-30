@@ -74,21 +74,26 @@
     }
   }
 
+  function hasLocationAccess() {
+    return Boolean(item && (item.is_own || (item.can_view_location && item.my_claim_status === 'verified')));
+  }
+
   function renderLocation() {
     var locationEl = document.getElementById('detailLocation');
     var locationNote = document.getElementById('detailLocationNote');
     if (!locationEl) return;
 
-    if (item.is_location_public && item.location_text) {
+    if (hasLocationAccess() && item.location_text) {
       locationEl.textContent = item.location_text;
-      if (locationNote) locationNote.textContent = 'Exact location was approved for sharing by an admin.';
-    } else if (item.location_text) {
-      locationEl.textContent = item.location_text;
-      if (locationNote) locationNote.textContent = 'Only you can see this saved area until an admin approves a location request.';
+      if (locationNote) {
+        locationNote.textContent = item.is_own
+          ? 'Only you can see this saved area until an admin verifies an owner claim.'
+          : 'Exact location unlocked after admin verified your ownership claim.';
+      }
     } else {
       locationEl.textContent = 'Hidden — request access';
       if (locationNote) {
-        locationNote.textContent = 'Exact area and coordinates stay hidden until an admin approves a location request.';
+        locationNote.textContent = 'Exact area and coordinates stay hidden until an admin verifies your ownership claim.';
       }
     }
   }
@@ -157,14 +162,14 @@
   async function renderCoordinates() {
     var renderVersion = ++locationRenderVersion;
     var coordsEl = document.getElementById('detailCoords');
-    if (!coordsEl || (!item.is_own && !item.is_location_public)) {
+    if (!coordsEl || !hasLocationAccess()) {
       hideRenderedLocation();
       return;
     }
 
     try {
       var res = await api.apiRequest('/items/found/' + encodeURIComponent(id) + '/location');
-      if (renderVersion !== locationRenderVersion || (!item.is_own && !item.is_location_public)) return;
+      if (renderVersion !== locationRenderVersion || !hasLocationAccess()) return;
       var loc = (res && res.data) || {};
       if (loc.latitude == null || loc.longitude == null) {
         hideRenderedLocation();
@@ -259,26 +264,28 @@
         'Admin verified your claim and approved the combined access request.' + convo);
       return;
     }
-    if (claimState === 'rejected' || claimState === 'disputed') {
+    if (claimState === 'disputed') {
       verificationFormOpen = false;
       requestBtn.classList.add('hidden');
       requestForm.classList.add('hidden');
-      setNote(note, 'pill-warn', claimState === 'disputed' ? 'Under dispute' : 'Request declined',
-        claimState === 'disputed'
-          ? 'Your ownership request is under Admin dispute review.'
-          : 'Admin declined this ownership verification request.');
+      setNote(note, 'pill-warn', 'Under dispute',
+        'Your ownership request is under Admin dispute review.');
       return;
     }
+    if (claimState === 'rejected') {
+      setNote(note, 'pill-warn', 'Request declined',
+        'Admin declined this ownership verification request. You can submit a new request after the 10-second cooldown.');
+    }
 
-    requestBtn.textContent = item.chat_permission_status === 'approved' &&
-      (item.is_location_public || locationState === 'approved')
+    var defaultBtnLabel = item.chat_permission_status === 'approved' && locationState === 'approved'
       ? 'Submit ownership proof'
       : 'Claim & request access';
+    requestBtn.textContent = defaultBtnLabel;
 
-    if (locationState === 'rejected' || locationState === 'expired') {
-      var retryAt = item.location_request_retry_at
-        ? new Date(item.location_request_retry_at).getTime()
-        : 0;
+    if (claimState === 'rejected' || locationState === 'rejected' || locationState === 'expired') {
+      var claimRetryAt = item.my_claim_retry_at ? new Date(item.my_claim_retry_at).getTime() : 0;
+      var locRetryAt = item.location_request_retry_at ? new Date(item.location_request_retry_at).getTime() : 0;
+      var retryAt = Math.max(claimRetryAt, locRetryAt);
       var updateRetryButton = function () {
         var remaining = Math.ceil((retryAt - Date.now()) / 1000);
         if (remaining > 0) {
@@ -286,10 +293,7 @@
           requestBtn.textContent = 'Request again in ' + remaining + 's';
         } else {
           requestBtn.disabled = false;
-          requestBtn.textContent = item.chat_permission_status === 'approved' &&
-            (item.is_location_public || locationState === 'approved')
-            ? 'Submit ownership proof'
-            : 'Claim & request access';
+          requestBtn.textContent = defaultBtnLabel;
           if (locationRetryTimer) {
             clearInterval(locationRetryTimer);
             locationRetryTimer = null;
@@ -401,8 +405,9 @@
         ui.toast(res.message || 'Combined request submitted for Admin review.');
         verificationFormOpen = false;
         item.my_claim_status = 'pending';
+        item.my_claim_retry_at = null;
         item.chat_permission_status = item.chat_permission_status === 'approved' ? 'approved' : 'pending';
-        item.location_request_status = item.is_location_public || item.location_request_status === 'approved'
+        item.location_request_status = item.location_request_status === 'approved'
           ? 'approved'
           : 'pending';
         item.location_request_retry_at = null;
