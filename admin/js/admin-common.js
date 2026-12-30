@@ -154,12 +154,17 @@ let claimProofDialog;
 let claimProofObjectUrls = [];
 let claimProofRequestId = 0;
 
-function openClaimProofs(claimId) {
+function clearClaimProofPreviews() {
+  claimProofObjectUrls.forEach((url) => URL.revokeObjectURL(url));
+  claimProofObjectUrls = [];
+}
+
+function ensureClaimProofDialog() {
   if (!claimProofDialog) {
     claimProofDialog = document.createElement('dialog');
     claimProofDialog.className = 'detail-dialog';
     claimProofDialog.innerHTML =
-      '<div class="detail-dialog-header"><h3>Ownership verification documents</h3>' +
+      '<div class="detail-dialog-header"><h3 id="claimProofDialogTitle">Ownership verification documents</h3>' +
       '<button type="button" class="btn btn-sm btn-outline" data-close-proof-dialog>Close</button></div>' +
       '<div class="detail-dialog-content" id="claimProofDialogContent"></div>';
     document.body.appendChild(claimProofDialog);
@@ -170,16 +175,20 @@ function openClaimProofs(claimId) {
       const button = event.target.closest('[data-proof-id]');
       if (button) loadClaimProofFile(button.dataset.claimId, button);
     });
-    claimProofDialog.addEventListener('close', () => {
-      claimProofObjectUrls.forEach((url) => URL.revokeObjectURL(url));
-      claimProofObjectUrls = [];
-    });
+    claimProofDialog.addEventListener('close', clearClaimProofPreviews);
   }
+  return claimProofDialog;
+}
 
-  const content = claimProofDialog.querySelector('#claimProofDialogContent');
+function openClaimProofs(claimId) {
+  const dialog = ensureClaimProofDialog();
+  const title = document.getElementById('claimProofDialogTitle');
+  const content = document.getElementById('claimProofDialogContent');
+  clearClaimProofPreviews();
+  title.textContent = 'Ownership verification documents';
   const requestId = ++claimProofRequestId;
   content.textContent = 'Loading documents…';
-  if (!claimProofDialog.open) claimProofDialog.showModal();
+  if (!dialog.open) dialog.showModal();
   apiRequest(`/claims/${encodeURIComponent(claimId)}/proofs`)
     .then((response) => {
       if (requestId !== claimProofRequestId) return;
@@ -188,14 +197,18 @@ function openClaimProofs(claimId) {
         content.textContent = 'No verification documents were uploaded.';
         return;
       }
-      content.innerHTML = proofs.map((proof) =>
-        `<article class="card" style="margin-bottom:.75rem">
+      content.innerHTML = proofs.map((proof) => {
+        const uploader = proof.uploaded_by_name
+          ? `<div class="muted small">Submitted by <strong>${esc(proof.uploaded_by_name)}</strong> (${esc(proof.uploaded_by_role === 'item_owner' ? 'Item owner' : (proof.uploaded_by_role || 'Item owner'))})</div>`
+          : '';
+        return `<article class="card" style="margin-bottom:.75rem">
           <div class="cell-main">${esc(proof.description || 'Ownership proof')}</div>
+          ${uploader}
           <div class="muted small">${esc(proof.file_type || 'File')} · ${fmtDate(proof.uploaded_at)}</div>
           <button type="button" class="btn btn-sm btn-outline mt-1" data-claim-id="${esc(claimId)}" data-proof-id="${esc(proof.id)}" data-file-type="${esc(proof.file_type)}">Load document</button>
           <div class="proof-preview" data-preview-for="${esc(proof.id)}"></div>
-        </article>`
-      ).join('');
+        </article>`;
+      }).join('');
     })
     .catch((error) => {
       if (requestId !== claimProofRequestId) return;
