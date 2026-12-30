@@ -218,10 +218,15 @@ const getPendingCases = async (req, res, next) => {
           u.role::text AS user_role,
           finder.full_name AS finder_name,
           finder.email AS finder_email,
+          c.statement AS statement,
+          COALESCE(
+            NULLIF(BTRIM(c.access_request_reason), ''),
+            NULLIF(BTRIM(lr.reason), '')
+          ) AS access_request_reason,
           CONCAT_WS(E'\n\n',
             'Ownership statement: ' || c.statement,
-            CASE WHEN NULLIF(BTRIM(lr.reason), '') IS NOT NULL
-              THEN 'Access request reason: ' || lr.reason END
+            CASE WHEN COALESCE(NULLIF(BTRIM(c.access_request_reason), ''), NULLIF(BTRIM(lr.reason), '')) IS NOT NULL
+              THEN 'Access request reason: ' || COALESCE(NULLIF(BTRIM(c.access_request_reason), ''), NULLIF(BTRIM(lr.reason), '')) END
           ) AS detail,
           (SELECT COUNT(*)::int FROM claim_proofs cp WHERE cp.claim_id = c.id) AS proof_count,
           c.status = 'pending'
@@ -234,7 +239,6 @@ const getPendingCases = async (req, res, next) => {
         LEFT JOIN location_requests lr
           ON lr.found_item_id = c.found_item_id
           AND lr.requester_id = c.claimant_id
-          AND lr.status = 'pending'
         WHERE c.status IN ('pending','disputed')
 
         UNION ALL
@@ -252,6 +256,8 @@ const getPendingCases = async (req, res, next) => {
           u.role::text,
           finder.full_name,
           finder.email,
+          NULL::text AS statement,
+          NULL::text AS access_request_reason,
           lr.reason,
           0::int AS proof_count,
           FALSE AS verification_bundle,
@@ -284,6 +290,8 @@ const getPendingCases = async (req, res, next) => {
           u.role::text,
           finder.full_name,
           finder.email,
+          NULL::text,
+          NULL::text,
           cp.review_note,
           0::int AS proof_count,
           FALSE AS verification_bundle,
@@ -316,6 +324,8 @@ const getPendingCases = async (req, res, next) => {
           u.role::text,
           NULL::varchar AS finder_name,
           NULL::varchar AS finder_email,
+          NULL::text,
+          NULL::text,
           COALESCE(r.details, r.reason) AS detail,
           0::int AS proof_count,
           FALSE AS verification_bundle,
@@ -341,6 +351,8 @@ const getPendingCases = async (req, res, next) => {
           u.role::text,
           NULL::varchar,
           NULL::varchar,
+          NULL::text,
+          NULL::text,
           COALESCE(mr.details, mr.reason),
           0::int,
           FALSE,
@@ -364,6 +376,8 @@ const getPendingCases = async (req, res, next) => {
           u.role::text,
           finder.full_name,
           finder.email,
+          NULL::text,
+          NULL::text,
           d.reason,
           0::int,
           FALSE,
@@ -759,9 +773,12 @@ const getClaimsAdmin = async (req, res, next) => {
       SELECT
         c.id, c.status, c.statement, c.review_note, c.created_at, c.reviewed_at,
         c.payment_status, c.payment_amount, c.payment_reference, c.payment_url, c.payment_requested_at, c.paid_at,
-        (SELECT lr.reason FROM location_requests lr
-          WHERE lr.found_item_id = c.found_item_id AND lr.requester_id = c.claimant_id
-          ORDER BY lr.created_at DESC LIMIT 1) AS access_request_reason,
+        COALESCE(
+          NULLIF(BTRIM(c.access_request_reason), ''),
+          (SELECT NULLIF(BTRIM(lr.reason), '') FROM location_requests lr
+            WHERE lr.found_item_id = c.found_item_id AND lr.requester_id = c.claimant_id
+            ORDER BY lr.created_at DESC LIMIT 1)
+        ) AS access_request_reason,
         c.found_item_id, fi.title AS item_title, fi.status AS item_status,
         fi.private_verification_note AS item_verification_note,
         (fi.private_verification_doc_url IS NOT NULL) AS item_has_verification_doc,
