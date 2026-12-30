@@ -76,7 +76,7 @@ function renderClaims(){
         ? `<details><summary>Review request details</summary><p class="mt-1">${esc(c.statement)}</p><p class="mt-1"><strong>Access reason:</strong> ${esc(c.access_request_reason || '-')}</p></details>`
         : detailText(c.statement)}</td>
       <td class="muted claim-statement">${detailText(c.item_verification_note)}${c.item_has_verification_doc ? `<div class="mt-1"><button type="button" class="btn btn-sm btn-outline" data-view-item-verification-doc data-item-id="${esc(c.found_item_id)}">View Doc</button></div>` : ''}</td>
-      <td>${c.proof_count}</td>
+      <td>${c.proof_count > 0 ? `<button type="button" class="btn btn-sm btn-outline" data-view-claim-proofs data-id="${esc(c.id)}">View (${esc(c.proof_count)})</button>` : '0'}</td>
       <td>${pill(c.status)}${paymentBadge}</td>
       <td>${fmtDate(c.created_at)}</td>
       <td class="actions-cell">${actions}</td>
