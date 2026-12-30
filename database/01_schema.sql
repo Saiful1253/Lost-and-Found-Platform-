@@ -140,6 +140,7 @@ CREATE TABLE IF NOT EXISTS claims (
   found_item_id  BIGINT NOT NULL REFERENCES found_items(id) ON DELETE CASCADE,
   claimant_id    BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   statement      TEXT NOT NULL,
+  access_request_reason TEXT,
   status         claim_status NOT NULL DEFAULT 'pending',
   payment_status VARCHAR(30) NOT NULL DEFAULT 'not_requested',
   payment_amount NUMERIC(10,2),
