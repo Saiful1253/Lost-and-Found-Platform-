@@ -27,6 +27,9 @@
   var dateToInput = document.getElementById('catalogDateTo');
   var sortSelect = document.getElementById('catalogSort');
   var clearBtn = document.getElementById('catalogClear');
+  var filterToggle = document.getElementById('catalogFilterToggle');
+  var filterDrawer = document.getElementById('catalogFilterDrawer');
+  var filterBadge = document.getElementById('catalogFilterBadge');
   var postBtn = document.getElementById('catalogPostBtn');
   var panelSwitchBtn = document.getElementById('catalogPanelSwitch');
 
@@ -284,8 +287,34 @@
     }
   }
 
+  function updateFilterBadge() {
+    if (!filterBadge) return;
+    var activeCount = 0;
+    if (state.category) activeCount++;
+    if (state.location) activeCount++;
+    if (state.date_from) activeCount++;
+    if (state.date_to) activeCount++;
+    if (state.sort && state.sort !== 'newest') activeCount++;
+    filterBadge.textContent = String(activeCount);
+    filterBadge.classList.toggle('hidden', activeCount === 0);
+  }
+
+  function setDrawerOpen(open) {
+    if (!filterDrawer || !filterToggle) return;
+    filterDrawer.classList.toggle('hidden', !open);
+    filterToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+
+  if (filterToggle && filterDrawer) {
+    filterToggle.addEventListener('click', function () {
+      var isOpen = filterToggle.getAttribute('aria-expanded') === 'true';
+      setDrawerOpen(!isOpen);
+    });
+  }
+
   function refresh() {
     if (!readFilters()) return;
+    updateFilterBadge();
     syncUrl();
     load(true);
   }
@@ -293,6 +322,7 @@
   if (filters) {
     filters.addEventListener('submit', function (event) {
       event.preventDefault();
+      setDrawerOpen(false);
       refresh();
     });
   }
@@ -312,6 +342,8 @@
       state.sort = 'newest';
       if (categorySelect) categorySelect.value = '';
       if (sortSelect) sortSelect.value = 'newest';
+      updateFilterBadge();
+      setDrawerOpen(false);
       syncUrl();
       load(true);
     });
@@ -349,6 +381,7 @@
     loadCategories().finally(function () { load(true); });
   });
   applyUrlFilters();
+  updateFilterBadge();
   renderCachedFirstPage();
   loadCategories();
   load(true);

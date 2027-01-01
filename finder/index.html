@@ -78,40 +78,50 @@
 
     <section class="catalog-filter-band" aria-label="Filter found items">
       <div class="container">
-        <form class="catalog-filters" id="catalogFilters" role="search">
-          <div class="filter-field filter-search">
-            <label for="catalogSearch">Search</label>
-            <input type="search" id="catalogSearch" placeholder="Search found items by title…">
+        <form class="catalog-filters-wrap" id="catalogFilters" role="search">
+          <div class="catalog-filter-bar">
+            <div class="filter-search-inline">
+              <label for="catalogSearch" class="sr-only">Search found items</label>
+              <input type="search" id="catalogSearch" placeholder="Search found items…">
+              <button type="submit" class="btn btn-primary catalog-search-btn" aria-label="Search">Search</button>
+            </div>
+            <button type="button" class="btn btn-outline catalog-filter-toggle" id="catalogFilterToggle" aria-expanded="false" aria-controls="catalogFilterDrawer">
+              <span aria-hidden="true">⚙</span> Filters <span class="catalog-filter-badge hidden" id="catalogFilterBadge">0</span>
+            </button>
           </div>
-          <div class="filter-field">
-            <label for="catalogCategory">Category</label>
-            <select id="catalogCategory"><option value="">All categories</option></select>
-          </div>
-          <div class="filter-field">
-            <label for="catalogLocation">Area / Landmark</label>
-            <input type="search" id="catalogLocation" placeholder="Any area">
-          </div>
-          <div class="filter-field">
-            <label for="catalogDateFrom">Found from</label>
-            <input type="date" id="catalogDateFrom">
-          </div>
-          <div class="filter-field">
-            <label for="catalogDateTo">Found to</label>
-            <input type="date" id="catalogDateTo">
-          </div>
-          <div class="filter-field">
-            <label for="catalogSort">Sort by</label>
-            <select id="catalogSort">
-              <option value="newest">Newest listed</option>
-              <option value="oldest">Oldest listed</option>
-              <option value="date_desc">Date found (newest)</option>
-              <option value="date_asc">Date found (oldest)</option>
-              <option value="title">Title (A–Z)</option>
-            </select>
-          </div>
-          <div class="filter-actions">
-            <button type="submit" class="btn btn-primary"><span aria-hidden="true">▽</span> Apply Filters</button>
-            <button type="button" class="btn btn-outline" id="catalogClear"><span aria-hidden="true">↻</span> Clear</button>
+          <div class="catalog-filter-drawer hidden" id="catalogFilterDrawer">
+            <div class="catalog-filters">
+              <div class="filter-field">
+                <label for="catalogCategory">Category</label>
+                <select id="catalogCategory"><option value="">All categories</option></select>
+              </div>
+              <div class="filter-field">
+                <label for="catalogLocation">Area / Landmark</label>
+                <input type="search" id="catalogLocation" placeholder="Any area">
+              </div>
+              <div class="filter-field">
+                <label for="catalogDateFrom">Found from</label>
+                <input type="date" id="catalogDateFrom">
+              </div>
+              <div class="filter-field">
+                <label for="catalogDateTo">Found to</label>
+                <input type="date" id="catalogDateTo">
+              </div>
+              <div class="filter-field">
+                <label for="catalogSort">Sort by</label>
+                <select id="catalogSort">
+                  <option value="newest">Newest listed</option>
+                  <option value="oldest">Oldest listed</option>
+                  <option value="date_desc">Date found (newest)</option>
+                  <option value="date_asc">Date found (oldest)</option>
+                  <option value="title">Title (A–Z)</option>
+                </select>
+              </div>
+              <div class="filter-actions">
+                <button type="submit" class="btn btn-primary"><span aria-hidden="true">▽</span> Apply</button>
+                <button type="button" class="btn btn-outline" id="catalogClear"><span aria-hidden="true">↻</span> Clear</button>
+              </div>
+            </div>
           </div>
         </form>
       </div>
